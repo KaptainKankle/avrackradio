@@ -4,14 +4,27 @@ Website and web player for AvRack Radio: A to Z in music genre.
 
 Plain HTML, CSS and JavaScript with no build step and no dependencies, so it runs on GitHub Pages as is.
 
-## Change stream addresses
+## What's on the page
 
-Edit **`js/config.js`**. Everything else (the player, the stream link cards, the `.pls`/`.m3u` downloads) is built from it.
+- **Player**: plays the Icecast stream, with HQ (256 kbps AAC) and Data saver (64 kbps AAC+) options, album art, and a mini player that follows you down the page.
+- **Now playing**: read from Icecast's `status-json.xsl`. If that can't be read, from the title inside the stream itself.
+- **Album art**: looked up per song through Apple's free iTunes search (no key needed).
+- **Recently played**: from `historyUrl` if set (a JSON list kept by the music server), otherwise the songs played while the page is open.
+- **Listen anywhere**: direct Icecast and SHOUTcast links with copy, `.pls` and `.m3u` downloads.
+- **About** and **Contact**: text, genres, email and social links from the config. Empty fields are hidden.
 
-- `preferredServer`: which server the web player tries first. If it can't connect, it falls back to the other one.
-- `streams.high`: the 256 kbps AAC stream, used by the web player.
-- `streams.mobile`: the 64 kbps AAC+ stream, listed for people using their own player.
-- `statusUrl`: where "Now playing" comes from. Icecast uses `status-json.xsl`; SHOUTcast DNAS v2 uses `stats?sid=N&json=1`.
+## Change settings
+
+Everything lives in **`js/config.js`**: stream URLs, about text, genres, email and socials.
+
+The web player uses **Icecast only**. A page served over https (like GitHub Pages) can only play https streams, and SHOUTcast v1 can't be put behind https. SHOUTcast stays in the direct links, where http is fine.
+
+| Server | 256 kbps AAC | 64 kbps AAC+ |
+|---|---|---|
+| Icecast KH | `:15850/high` | `:15850/mobile` |
+| SHOUTcast DNAS v1.9.8 | `:8000/;` | `:8010/;` |
+
+All on `stream.avrackradio.com`. On DNAS v1 the `;` matters: without it a browser gets the admin page instead of audio.
 
 ## Run it locally
 
@@ -19,10 +32,4 @@ Edit **`js/config.js`**. Everything else (the player, the stream link cards, the
 python3 -m http.server 8080
 ```
 
-Then open http://localhost:8080.
-
-## Notes
-
-- **https vs http:** GitHub Pages serves sites over https, and browsers block an http audio stream on an https page. The web player needs https stream URLs (Icecast can serve TLS itself, or put the streams behind a reverse proxy with a certificate). The direct links work either way.
-- **Now playing (Icecast)** reads `status-json.xsl`, which Icecast 2.4+ serves with the CORS header browsers need.
-- **Now playing (SHOUTcast)** uses the JSONP `callback` parameter of DNAS v2's `stats` endpoint, so it needs no CORS header.
+Then open http://localhost:8080. Locally the page is http, so the http streams play.

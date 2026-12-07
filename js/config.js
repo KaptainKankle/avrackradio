@@ -1,43 +1,78 @@
 /*
- * AvRack Radio — station settings.
+ * AvRack Radio — station settings. This is the only file you should need to edit.
  *
- * This is the only file you should need to edit to change stream addresses.
- * Every URL below is a full address a player can open directly
- * (scheme://host:port/mount).
+ * Streams
+ *   Icecast KH on port 15850: mounts /high (256k AAC) and /mobile (64k AAC+).
+ *   SHOUTcast DNAS v1.9.8: port 8000 (256k) and 8010 (64k). The stream lives at "/;"
+ *   (without the ";" a browser gets the admin page instead of audio).
  *
- * Icecast mounts /high and /mobile are confirmed.
- * TODO: confirm the Icecast port (80 assumed) and the SHOUTcast port and stream ids.
+ * The web player uses Icecast only. Icecast can be put behind https; SHOUTcast v1
+ * can't, and an https page can't play an http stream. SHOUTcast is listed under
+ * "Listen anywhere" as direct links for people using their own players.
+ *
+ * player.statusUrl gives "now playing" (Icecast status-json.xsl). If it can't be
+ * read, the player reads the title from the stream itself.
  */
 window.AVRACK_CONFIG = {
   stationName: "AvRack Radio",
   tagline: "A to Z in music genre",
+  genres: ["Rock", "Pop", "Alternative", "Mixed"],
 
-  // Which server the web player tries first: "icecast" or "shoutcast".
-  // If it can't connect, the player falls back to the other one.
-  preferredServer: "icecast",
-
-  servers: {
-    icecast: {
-      label: "Icecast",
-      // Icecast's built-in status page. Used to show the current song.
-      statusUrl: "http://avrack.servemp3.com/status-json.xsl",
-      streams: {
-        high:   { url: "http://avrack.servemp3.com/high",   bitrate: "256 kbps", codec: "AAC" },
-        mobile: { url: "http://avrack.servemp3.com/mobile", bitrate: "64 kbps",  codec: "AAC+" }
-      }
-    },
-    shoutcast: {
-      label: "SHOUTcast",
-      // SHOUTcast DNAS v2 stats (JSON). Used to show the current song.
-      // Use the stream id (sid) of the 256k stream.
-      statusUrl: "http://avrack.servemp3.com:8010/stats?sid=1&json=1",
-      streams: {
-        high:   { url: "http://avrack.servemp3.com:8010/stream/1/", bitrate: "256 kbps", codec: "AAC" },
-        mobile: { url: "http://avrack.servemp3.com:8010/stream/2/", bitrate: "64 kbps",  codec: "AAC+" }
-      }
+  // The web player (Icecast). Switch these to https once the https proxy is live.
+  player: {
+    statusUrl: "http://stream.avrackradio.com:15850/status-json.xsl",
+    streams: {
+      high:   { url: "http://stream.avrackradio.com:15850/high",   bitrate: "256 kbps", codec: "AAC",  label: "HQ" },
+      mobile: { url: "http://stream.avrackradio.com:15850/mobile", bitrate: "64 kbps",  codec: "AAC+", label: "Data saver" }
     }
   },
 
+  // Direct links for VLC, Winamp, phones, cars. http is fine for these.
+  directLinks: [
+    {
+      label: "Icecast",
+      streams: [
+        { name: "High quality", url: "http://stream.avrackradio.com:15850/high",   bitrate: "256 kbps", codec: "AAC" },
+        { name: "Mobile",       url: "http://stream.avrackradio.com:15850/mobile", bitrate: "64 kbps",  codec: "AAC+" }
+      ]
+    },
+    {
+      label: "SHOUTcast",
+      streams: [
+        { name: "High quality", url: "http://stream.avrackradio.com:8000/;", bitrate: "256 kbps", codec: "AAC" },
+        { name: "Mobile",       url: "http://stream.avrackradio.com:8010/;", bitrate: "64 kbps",  codec: "AAC+" }
+      ]
+    }
+  ],
+
+  // Recently played: a JSON list kept by the music server, newest first:
+  //   [{ "t": 1765000000, "title": "Artist - Title" }, ...]   (t = unix seconds)
+  // Leave null and the site lists the songs played while the page is open.
+  historyUrl: null,
+  historyCount: 12,
+
+  // Look up album art for each song (Apple's free iTunes search, no key needed).
+  artwork: true,
+
   // How often to refresh "now playing", in seconds.
-  nowPlayingInterval: 15
+  nowPlayingInterval: 15,
+
+  // About section. Each string is a paragraph.
+  about: [
+    "AvRack Radio streams around the clock with one idea: every genre, A to Z. Rock, pop, alternative and everything in between, mixed together so you never know what's next.",
+    "Listen right here in your browser, or take the stream into any player you like: VLC, Winamp, your phone or your car."
+  ],
+
+  // Contact and socials. Leave a field empty ("") to hide it.
+  contact: {
+    email: ""
+  },
+  socials: {
+    facebook:  "",
+    instagram: "",
+    x:         "",
+    youtube:   "",
+    tiktok:    "",
+    discord:   ""
+  }
 };

@@ -1,86 +1,73 @@
-/* AvRack Radio web player. No dependencies. Reads window.AVRACK_CONFIG. */
+/* AvRack Radio site. No dependencies. Reads window.AVRACK_CONFIG (js/config.js). */
 (function () {
   "use strict";
 
   var cfg = window.AVRACK_CONFIG;
+  var P = cfg.player;
   var $ = function (sel) { return document.querySelector(sel); };
+  var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
   var store = {
     get: function (k, d) { try { var v = localStorage.getItem("avrack." + k); return v === null ? d : v; } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem("avrack." + k, v); } catch (e) { /* private mode */ } }
   };
+  var LOGO = "assets/logo.svg";
 
-  var player = $("#player");
+  var body = document.body;
   var audio = $("[data-audio]");
-  var playBtn = $("[data-play]");
-  var muteBtn = $("[data-mute]");
-  var vol = $("[data-volume]");
-  var badge = $("[data-state-badge]");
-  var titleEl = $("[data-now-title]");
-  var subEl = $("[data-now-sub]");
-  var statusEl = $("[data-status]");
-  var segEl = $("[data-source-group]");
+  var playBtns = $$("[data-play]");
+  var el = {
+    badgeText: $("[data-badge-text]"), title: $("[data-np-title]"), artist: $("[data-np-artist]"),
+    meta: $("[data-np-meta]"), status: $("[data-status]"), quality: $("[data-quality]"),
+    cover: $("[data-cover-img]"), coverFallback: $("[data-cover-fallback]"), ambient: $("[data-ambient]"),
+    links: $("[data-np-links]"), apple: $("[data-np-apple]"), youtube: $("[data-np-youtube]"),
+    mini: $("[data-mini]"), miniArt: $("[data-mini-art]"), miniTitle: $("[data-mini-title]"), miniArtist: $("[data-mini-artist]"),
+    vol: $("[data-volume]"), mute: $("[data-mute]"),
+    recent: $("[data-recent]"), recentEmpty: $("[data-recent-empty]"), recentNote: $("[data-recent-note]")
+  };
 
-  var serverKeys = Object.keys(cfg.servers);
-  var current = store.get("server", cfg.preferredServer);
-  if (!cfg.servers[current]) current = serverKeys[0];
+  var secure = location.protocol === "https:";
+  function blocked(url) { return secure && /^http:/i.test(url || ""); }
+  function withParam(url, k, v) { return url + (url.indexOf("?") === -1 ? "?" : "&") + k + "=" + v; }
 
-  var wantPlaying = false;   // user intent
-  var triedFallback = false; // one automatic fallback per press of play
-  var connectTimer = null;
-  var metaTimer = null;
-  var lastTitle = "";
+  var qualityKeys = Object.keys(P.streams);
+  var quality = store.get("quality", "high");
+  if (!P.streams[quality]) quality = qualityKeys[0];
+  function stream() { return P.streams[quality]; }
 
-  /* ---------- helpers ---------- */
+  /* ================= playback ================= */
 
-  function streamOf(key) { return cfg.servers[key].streams.high; }
-  function otherServer(key) { return serverKeys.filter(function (k) { return k !== key; })[0]; }
-  function isBlockedMixed(url) { return location.protocol === "https:" && /^http:/i.test(url); }
+  var wantPlaying = false, retried = false, connectTimer = null;
 
   function setStatus(text, kind) {
-    statusEl.textContent = text || "";
-    statusEl.className = "status" + (kind ? " " + kind : "");
+    el.status.textContent = text || "";
+    el.status.className = "status" + (kind ? " " + kind : "");
   }
 
   function setState(state) {
-    player.classList.toggle("is-playing", state === "playing");
-    player.classList.toggle("is-loading", state === "loading");
-    badge.textContent = state === "playing" ? "Live" : state === "loading" ? "Connecting" : "Ready";
-    playBtn.setAttribute("aria-label", state === "idle" ? "Play" : "Stop");
-    if ("mediaSession" in navigator) {
-      navigator.mediaSession.playbackState = state === "playing" ? "playing" : "paused";
-    }
+    body.classList.toggle("is-playing", state === "playing");
+    body.classList.toggle("is-loading", state === "loading");
+    el.badgeText.textContent = state === "playing" ? "On air" : state === "loading" ? "Connecting" : "Live";
+    playBtns.forEach(function (b) { b.setAttribute("aria-label", state === "idle" ? "Play" : "Stop"); });
+    if ("mediaSession" in navigator) navigator.mediaSession.playbackState = state === "playing" ? "playing" : "paused";
   }
-
-  function setSub() {
-    var s = streamOf(current);
-    subEl.textContent = s.bitrate + " " + s.codec + " · " + cfg.servers[current].label;
-  }
-
-  /* ---------- playback ---------- */
 
   function start() {
-    var s = streamOf(current);
+    var s = stream();
     wantPlaying = true;
     clearTimeout(connectTimer);
-    setState("loading");
-    setStatus("Connecting to " + cfg.servers[current].label + "…");
-
-    if (isBlockedMixed(s.url)) {
-      fail("This page is on https, so your browser blocks the http stream. Use a link below in your own player.");
+    if (blocked(s.url)) {
+      fail("Your browser won't play this stream on a secure page yet. Use a link under “Listen anywhere” in your own player.");
       return;
     }
-
+    setState("loading");
     // Always load fresh, so a resumed stream is live, not minutes behind.
-    audio.src = s.url + (s.url.indexOf("?") === -1 ? "?" : "&") + "t=" + Date.now();
+    audio.src = withParam(s.url, "t", Date.now());
     var p = audio.play();
     if (p && p.catch) p.catch(function (err) {
-      if (err && err.name === "NotAllowedError") { stop(); setStatus("Press play to start.", ""); }
+      if (err && err.name === "NotAllowedError") { stop(); setStatus("Press play to start."); }
       // Other errors arrive through the "error" event.
     });
-
-    connectTimer = setTimeout(function () {
-      if (audio.paused || audio.readyState < 3) onError();
-    }, 12000);
+    connectTimer = setTimeout(function () { if (audio.paused || audio.readyState < 3) onError(); }, 12000);
   }
 
   function stop() {
@@ -92,170 +79,221 @@
     setState("idle");
   }
 
-  function fail(msg) {
-    stop();
-    setStatus(msg, "err");
-  }
+  function fail(msg) { stop(); setStatus(msg, "err"); }
 
   function onError() {
     if (!wantPlaying) return;
     clearTimeout(connectTimer);
-    var other = otherServer(current);
-    if (other && !triedFallback) {
-      triedFallback = true;
-      var from = cfg.servers[current].label;
-      selectServer(other, false);
-      setStatus(from + " didn’t answer, trying " + cfg.servers[current].label + "…", "warn");
-      start();
-      return;
-    }
+    if (!retried) { retried = true; setStatus("Reconnecting…", "warn"); start(); return; }
     fail("Couldn’t reach the stream. It may be down for a moment; try again shortly.");
   }
 
   audio.addEventListener("playing", function () {
     clearTimeout(connectTimer);
+    retried = false;
     setState("playing");
-    setStatus(triedFallback ? "Playing from " + cfg.servers[current].label + "." : "");
+    setStatus("");
     refreshMeta();
   });
   audio.addEventListener("waiting", function () { if (wantPlaying) setState("loading"); });
   audio.addEventListener("error", function () { if (audio.getAttribute("src")) onError(); });
   audio.addEventListener("ended", function () { if (wantPlaying) onError(); }); // server dropped us
 
-  playBtn.addEventListener("click", function () {
+  function toggle() {
     if (wantPlaying) { stop(); setStatus(""); }
-    else { triedFallback = false; start(); }
-  });
+    else { retried = false; setStatus(""); start(); }
+  }
+  playBtns.forEach(function (b) { b.addEventListener("click", toggle); });
 
   document.addEventListener("keydown", function (e) {
-    if (e.code !== "Space" || e.target.closest("input, button, a, textarea")) return;
+    if (e.code !== "Space" || e.target.closest("input, button, a, textarea, select")) return;
     e.preventDefault();
-    playBtn.click();
+    toggle();
   });
 
-  /* ---------- volume ---------- */
+  /* ================= volume ================= */
 
   function applyVolume(v) {
     audio.volume = v / 100;
-    vol.value = v;
-    vol.style.setProperty("--fill", v + "%");
-    player.classList.toggle("is-muted", audio.muted || v === 0);
-    muteBtn.setAttribute("aria-label", audio.muted ? "Unmute" : "Mute");
+    el.vol.value = v;
+    el.vol.style.setProperty("--fill", v + "%");
+    body.classList.toggle("is-muted", audio.muted || v === 0);
+    el.mute.setAttribute("aria-label", audio.muted ? "Unmute" : "Mute");
   }
-  vol.addEventListener("input", function () {
-    audio.muted = false;
-    applyVolume(+vol.value);
-    store.set("volume", vol.value);
-  });
-  muteBtn.addEventListener("click", function () {
-    audio.muted = !audio.muted;
-    applyVolume(+vol.value);
-  });
+  el.vol.addEventListener("input", function () { audio.muted = false; applyVolume(+el.vol.value); store.set("volume", el.vol.value); });
+  el.mute.addEventListener("click", function () { audio.muted = !audio.muted; applyVolume(+el.vol.value); });
   applyVolume(+store.get("volume", 80));
 
-  /* ---------- server switch ---------- */
+  /* ================= quality ================= */
 
-  function selectServer(key, restart) {
-    current = key;
-    store.set("server", key);
-    Array.prototype.forEach.call(segEl.children, function (b) {
-      var on = b.dataset.key === key;
-      b.setAttribute("aria-checked", on);
-      b.tabIndex = on ? 0 : -1;
+  function renderQuality() {
+    el.quality.innerHTML = "";
+    qualityKeys.forEach(function (k) {
+      var s = P.streams[k];
+      var b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", k === quality);
+      b.tabIndex = k === quality ? 0 : -1;
+      b.title = s.bitrate + " " + s.codec;
+      b.textContent = s.label || k;
+      b.addEventListener("click", function () { setQuality(k); });
+      el.quality.appendChild(b);
     });
-    setSub();
-    lastTitle = "";
-    if (restart && wantPlaying) { triedFallback = true; start(); }
-    refreshMeta();
+    var cur = stream();
+    el.meta.textContent = cur.bitrate + " " + cur.codec + " · Icecast";
+  }
+  function setQuality(k) {
+    if (k === quality) return;
+    quality = k;
+    store.set("quality", k);
+    renderQuality();
+    if (wantPlaying) { retried = false; start(); }
+  }
+  el.quality.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    var i = (qualityKeys.indexOf(quality) + (e.key === "ArrowRight" ? 1 : -1) + qualityKeys.length) % qualityKeys.length;
+    setQuality(qualityKeys[i]);
+    el.quality.children[i].focus();
+  });
+
+  /* ================= now playing ================= */
+
+  var lastTitle = "";
+
+  function parseTitle(t) {
+    var i = t.indexOf(" - ");
+    return i > 0 ? { artist: t.slice(0, i).trim(), title: t.slice(i + 3).trim() } : { artist: "", title: t.trim() };
   }
 
-  serverKeys.forEach(function (key) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.setAttribute("role", "radio");
-    b.dataset.key = key;
-    b.textContent = cfg.servers[key].label;
-    b.addEventListener("click", function () { if (key !== current) selectServer(key, true); });
-    segEl.appendChild(b);
-  });
-  segEl.addEventListener("keydown", function (e) {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    var i = serverKeys.indexOf(current) + (e.key === "ArrowRight" ? 1 : -1);
-    var key = serverKeys[(i + serverKeys.length) % serverKeys.length];
-    selectServer(key, true);
-    segEl.querySelector('[data-key="' + key + '"]').focus();
-  });
-
-  /* ---------- now playing ---------- */
-
-  function showTitle(t) {
+  function showNow(t) {
     t = (t || "").trim();
     if (!t || t === lastTitle) return;
     lastTitle = t;
-    titleEl.textContent = t;
-    titleEl.title = t;
-    document.title = t + " · " + cfg.stationName;
-    if ("mediaSession" in navigator && window.MediaMetadata) {
-      var parts = t.split(" - ");
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: parts.length > 1 ? parts.slice(1).join(" - ") : t,
-        artist: parts.length > 1 ? parts[0] : cfg.stationName,
-        album: cfg.stationName,
-        artwork: [{ src: new URL("assets/logo.svg", location.href).href, sizes: "512x512", type: "image/svg+xml" }]
-      });
+    var p = parseTitle(t);
+    el.title.textContent = p.title;
+    el.title.title = p.title;
+    el.artist.textContent = p.artist || cfg.stationName;
+    el.miniTitle.textContent = p.title;
+    el.miniArtist.textContent = p.artist || cfg.stationName;
+    document.title = (p.artist ? p.artist + " – " : "") + p.title + " · " + cfg.stationName;
+    el.youtube.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(t);
+    el.apple.hidden = true;
+    el.links.hidden = false;
+    setMediaSession(p, null);
+    applyArt(null);
+    addLocal(t);
+    lookupArt(t).then(function (info) {
+      if (t !== lastTitle) return;
+      applyArt(info);
+      setMediaSession(p, info);
+      if (info && info.url) { el.apple.href = info.url; el.apple.hidden = false; }
+    });
+  }
+
+  function applyArt(info) {
+    if (info && info.art) {
+      el.cover.src = info.art;
+      el.cover.alt = "Album art";
+      el.cover.hidden = false;
+      el.coverFallback.hidden = true;
+      el.ambient.style.backgroundImage = 'url("' + info.art + '")';
+      el.miniArt.src = info.thumb || info.art;
+    } else {
+      el.cover.hidden = true;
+      el.coverFallback.hidden = false;
+      el.ambient.style.backgroundImage = "";
+      el.miniArt.src = LOGO;
     }
   }
 
-  function mountPath(url) {
-    try { return new URL(url).pathname.replace(/\/+$/, ""); } catch (e) { return ""; }
+  function setMediaSession(p, info) {
+    if (!("mediaSession" in navigator) || !window.MediaMetadata) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: p.title,
+      artist: p.artist || cfg.stationName,
+      album: cfg.stationName,
+      artwork: info && info.art
+        ? [{ src: info.art, sizes: "600x600", type: "image/jpeg" }]
+        : [{ src: new URL(LOGO, location.href).href, sizes: "512x512", type: "image/svg+xml" }]
+    });
+  }
+  if ("mediaSession" in navigator) {
+    ["play", "pause", "stop"].forEach(function (a) {
+      try {
+        navigator.mediaSession.setActionHandler(a, function () {
+          if ((a === "play") !== wantPlaying) toggle();
+        });
+      } catch (e) { /* unsupported action */ }
+    });
   }
 
-  // Icecast: status-json.xsl, which Icecast 2.4+ serves with CORS headers.
-  function icecastTitle(server, done) {
-    fetch(server.statusUrl, { cache: "no-store" })
-      .then(function (r) { return r.json(); })
+  function mountPath(url) { try { return new URL(url).pathname.replace(/\/+$/, ""); } catch (e) { return ""; } }
+
+  // 1) Icecast status-json.xsl.  2) If that can't be read, the title inside the stream.
+  var statusBroken = false;
+  function fetchTitle(done) {
+    var url = stream().url;
+    if (!P.statusUrl || statusBroken || blocked(P.statusUrl)) return icyTitle(url, done);
+    fetch(P.statusUrl, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
         var src = j && j.icestats && j.icestats.source;
-        if (!src) return done("");
+        if (!src) throw new Error("no sources");
         if (!Array.isArray(src)) src = [src];
-        var want = mountPath(server.streams.high.url);
+        var want = mountPath(url);
         var hit = src.filter(function (s) { return mountPath(s.listenurl || "") === want; })[0] || src[0];
         var t = hit.title || "";
         if (hit.artist && t.indexOf(hit.artist) === -1) t = hit.artist + " - " + t;
         done(t);
       })
-      .catch(function () { done(""); });
+      .catch(function () { statusBroken = true; icyTitle(url, done); });
   }
 
-  // SHOUTcast DNAS v2: /stats?sid=N&json=1 supports a JSONP callback,
-  // which works even though the server sends no CORS headers.
-  var jsonpN = 0;
-  function shoutcastTitle(server, done) {
-    var name = "__avrackSC" + (++jsonpN);
-    var tag = document.createElement("script");
-    var finished = false;
-    function finish(t) {
-      if (finished) return;
-      finished = true;
-      delete window[name];
-      tag.remove();
-      done(t);
-    }
-    window[name] = function (j) { finish((j && j.songtitle) || ""); };
-    tag.onerror = function () { finish(""); };
-    setTimeout(function () { finish(""); }, 8000);
-    tag.src = server.statusUrl + (server.statusUrl.indexOf("?") === -1 ? "?" : "&") + "callback=" + name;
-    document.head.appendChild(tag);
+  // In-stream (ICY) metadata: ask for "Icy-MetaData: 1", read up to the first
+  // metadata block (about 16 KB), take StreamTitle, disconnect.
+  function icyTitle(url, done) {
+    if (blocked(url) || !window.fetch || !window.AbortController || !window.TextDecoder) return done("");
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, 10000);
+    function finish(t) { clearTimeout(timer); ctl.abort(); done(t || ""); }
+    fetch(withParam(url, "meta", Date.now()), { headers: { "Icy-MetaData": "1" }, cache: "no-store", signal: ctl.signal })
+      .then(function (r) {
+        var metaint = parseInt(r.headers.get("icy-metaint"), 10);
+        if (!r.ok || !metaint || !r.body) throw new Error("no icy metadata");
+        var reader = r.body.getReader();
+        var buf = new Uint8Array(metaint + 1 + 255 * 16);
+        var have = 0;
+        function pump() {
+          return reader.read().then(function (res) {
+            if (res.done) throw new Error("stream ended");
+            var n = Math.min(res.value.length, buf.length - have);
+            buf.set(res.value.subarray(0, n), have);
+            have += n;
+            if (have > metaint) {
+              var len = buf[metaint] * 16;
+              if (have >= metaint + 1 + len) return parseIcy(buf.subarray(metaint + 1, metaint + 1 + len));
+            }
+            return pump();
+          });
+        }
+        return pump();
+      })
+      .then(finish, function () { finish(""); });
+  }
+  function parseIcy(bytes) {
+    var s = new TextDecoder("utf-8").decode(bytes);
+    if (s.indexOf("�") !== -1) s = new TextDecoder("windows-1252").decode(bytes);
+    var m = /StreamTitle='([\s\S]*?)';(?=Stream\w+=|$)/.exec(s.replace(/\0+$/, ""));
+    return m ? m[1] : "";
   }
 
   function refreshMeta() {
-    var server = cfg.servers[current];
-    if (!server.statusUrl || isBlockedMixed(server.statusUrl)) return;
-    var key = current;
-    var fn = key === "shoutcast" ? shoutcastTitle : icecastTitle;
-    fn(server, function (t) { if (key === current) showTitle(t); });
+    fetchTitle(showNow);
+    if (cfg.historyUrl) loadHistory();
   }
 
+  var metaTimer = null;
   function scheduleMeta() {
     clearInterval(metaTimer);
     if (document.hidden && !wantPlaying) return;
@@ -263,90 +301,190 @@
   }
   document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshMeta(); scheduleMeta(); });
 
-  if ("mediaSession" in navigator) {
-    navigator.mediaSession.setActionHandler("play", function () { if (!wantPlaying) playBtn.click(); });
-    navigator.mediaSession.setActionHandler("pause", function () { if (wantPlaying) playBtn.click(); });
-    navigator.mediaSession.setActionHandler("stop", function () { if (wantPlaying) playBtn.click(); });
+  /* ================= album art ================= */
+
+  var artCache = {};
+  function norm(s) { return (s || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, ""); }
+  function cleanTitle(s) { return s.replace(/\s*[\(\[][^\)\]]*[\)\]]/g, "").replace(/\s+(feat\.?|ft\.?)\s.*$/i, "").trim(); }
+
+  function lookupArt(t) {
+    if (!cfg.artwork) return Promise.resolve(null);
+    if (artCache[t]) return artCache[t];
+    var p = parseTitle(t);
+    var term = (p.artist + " " + cleanTitle(p.title)).trim();
+    artCache[t] = fetch("https://itunes.apple.com/search?media=music&entity=song&limit=8&term=" + encodeURIComponent(term))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var want = norm(p.artist).slice(0, 8);
+        var hits = (j.results || []).filter(function (r) {
+          return r.artworkUrl100 && (!want || norm(r.artistName).indexOf(want) !== -1 || want.indexOf(norm(r.artistName).slice(0, 8)) !== -1);
+        });
+        var r = hits[0];
+        if (!r) return null;
+        return {
+          art: r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/600x600bb."),
+          thumb: r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/120x120bb."),
+          url: r.trackViewUrl || r.collectionViewUrl || ""
+        };
+      })
+      .catch(function () { delete artCache[t]; return null; });
+    return artCache[t];
   }
 
-  /* ---------- stream links ---------- */
+  /* ================= recently played ================= */
 
+  var max = cfg.historyCount || 12;
+  var local = [];
+  var remote = null;
+
+  function addLocal(t) {
+    if (local[0] && local[0].title === t) return;
+    local.unshift({ t: Date.now() / 1000, title: t });
+    local = local.slice(0, max);
+    if (!remote) renderRecent(local);
+  }
+
+  function loadHistory() {
+    if (blocked(cfg.historyUrl)) return;
+    fetch(cfg.historyUrl, { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (list) {
+        if (!Array.isArray(list)) throw new Error("not a list");
+        remote = list.filter(function (x) { return x && x.title; }).slice(0, max);
+        el.recentNote.textContent = "The latest songs on " + cfg.stationName + ".";
+        renderRecent(remote);
+      })
+      .catch(function () { if (remote === null) renderRecent(local); });
+  }
+
+  var renderedKey = "";
+  function renderRecent(list) {
+    var key = list.map(function (x) { return x.t + x.title; }).join("|");
+    if (key === renderedKey) return updateTimes();
+    renderedKey = key;
+    el.recent.innerHTML = "";
+    el.recentEmpty.hidden = list.length > 0;
+    list.forEach(function (item, i) {
+      var p = parseTitle(item.title);
+      var li = document.createElement("li");
+      if (i === 0 && item.title === lastTitle) li.className = "now";
+      var img = document.createElement("img");
+      img.className = "thumb"; img.alt = ""; img.loading = "lazy"; img.src = LOGO;
+      var meta = document.createElement("div"); meta.className = "meta";
+      var tt = document.createElement("span"); tt.className = "t"; tt.textContent = p.title; tt.title = p.title;
+      var aa = document.createElement("span"); aa.className = "a"; aa.textContent = p.artist || cfg.stationName;
+      meta.appendChild(tt); meta.appendChild(aa);
+      var when = document.createElement("span"); when.className = "when"; when.dataset.t = item.t; when.dataset.now = li.className === "now" ? "1" : "";
+      li.appendChild(img); li.appendChild(meta); li.appendChild(when);
+      el.recent.appendChild(li);
+      lookupArt(item.title).then(function (info) { if (info) img.src = info.thumb; });
+    });
+    updateTimes();
+  }
+
+  function ago(sec) {
+    var d = Date.now() / 1000 - sec;
+    if (d < 60) return "Just now";
+    if (d < 3600) return Math.floor(d / 60) + " min ago";
+    if (d < 86400) return Math.floor(d / 3600) + " h ago";
+    return new Date(sec * 1000).toLocaleDateString();
+  }
+  function updateTimes() {
+    $$(".recent .when").forEach(function (w) {
+      var now = w.dataset.now === "1";
+      w.textContent = now ? "Now playing" : ago(+w.dataset.t);
+      w.classList.toggle("live-now", now);
+    });
+  }
+  setInterval(updateTimes, 30000);
+
+  /* ================= listen anywhere ================= */
+
+  function make(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { if (k === "text") n.textContent = attrs[k]; else n.setAttribute(k, attrs[k]); });
+    (kids || []).forEach(function (c) { n.appendChild(c); });
+    return n;
+  }
   function playlistHref(kind, title, url) {
     var body = kind === "pls"
       ? "[playlist]\nNumberOfEntries=1\nFile1=" + url + "\nTitle1=" + title + "\nLength1=-1\nVersion=2\n"
       : "#EXTM3U\n#EXTINF:-1," + title + "\n" + url + "\n";
-    var type = kind === "pls" ? "audio/x-scpls" : "audio/x-mpegurl";
-    return URL.createObjectURL(new Blob([body], { type: type }));
+    return URL.createObjectURL(new Blob([body], { type: kind === "pls" ? "audio/x-scpls" : "audio/x-mpegurl" }));
   }
-
-  function el(tag, attrs, kids) {
-    var n = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (k) {
-      if (k === "text") n.textContent = attrs[k]; else n.setAttribute(k, attrs[k]);
-    });
-    (kids || []).forEach(function (c) { n.appendChild(c); });
-    return n;
-  }
-
   function copy(text, btn) {
     var ok = function () {
-      btn.textContent = "Copied";
-      btn.classList.add("done");
+      btn.textContent = "Copied"; btn.classList.add("done");
       setTimeout(function () { btn.textContent = "Copy"; btn.classList.remove("done"); }, 1600);
     };
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(ok, function () { fallbackCopy(text); ok(); });
-    } else { fallbackCopy(text); ok(); }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, function () { fallbackCopy(text); ok(); });
+    else { fallbackCopy(text); ok(); }
   }
   function fallbackCopy(text) {
-    var t = el("textarea", { readonly: "" });
-    t.value = text;
-    t.style.position = "fixed"; t.style.opacity = "0";
-    document.body.appendChild(t);
-    t.select();
+    var t = make("textarea", { readonly: "" });
+    t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select();
     try { document.execCommand("copy"); } catch (e) { /* ignore */ }
     t.remove();
   }
 
-  var grid = $("[data-stream-grid]");
-  var qualityNames = { high: "High quality", mobile: "Mobile / low bandwidth" };
-  serverKeys.forEach(function (key) {
-    var server = cfg.servers[key];
-    var card = el("article", { class: "server" }, [
-      el("h3", { text: server.label })
-    ]);
-    Object.keys(server.streams).forEach(function (q) {
-      var s = server.streams[q];
+  (cfg.directLinks || []).forEach(function (server) {
+    var card = make("article", { class: "server" }, [make("h3", { text: server.label })]);
+    server.streams.forEach(function (s) {
       var name = cfg.stationName + " (" + s.bitrate + " " + s.codec + ", " + server.label + ")";
-      var slug = "avrack-" + key + "-" + q;
-      var input = el("input", { type: "text", readonly: "", value: s.url, "aria-label": name + " URL" });
+      var slug = ("avrack-" + server.label + "-" + s.bitrate).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      var input = make("input", { type: "text", readonly: "", value: s.url, "aria-label": name + " URL" });
       input.addEventListener("focus", function () { input.select(); });
-      var btn = el("button", { type: "button", class: "chip", text: "Copy" });
+      var btn = make("button", { type: "button", class: "chip-btn", text: "Copy" });
       btn.addEventListener("click", function () { copy(s.url, btn); });
-      card.appendChild(el("div", { class: "stream" }, [
-        el("div", { class: "stream-head" }, [
-          el("strong", { text: qualityNames[q] || q }),
-          el("span", { text: s.bitrate + " " + s.codec })
-        ]),
-        el("div", { class: "url-row" }, [input, btn]),
-        el("div", { class: "files" }, [
-          el("a", { class: "chip", href: playlistHref("pls", name, s.url), download: slug + ".pls", text: "Download .pls" }),
-          el("a", { class: "chip", href: playlistHref("m3u", name, s.url), download: slug + ".m3u", text: "Download .m3u" }),
-          el("a", { class: "chip", href: s.url, target: "_blank", rel: "noopener", text: "Open direct" })
+      card.appendChild(make("div", { class: "stream" }, [
+        make("div", { class: "stream-head" }, [make("strong", { text: s.name }), make("span", { text: s.bitrate + " " + s.codec })]),
+        make("div", { class: "url-row" }, [input, btn]),
+        make("div", { class: "files" }, [
+          make("a", { class: "chip-btn", href: playlistHref("pls", name, s.url), download: slug + ".pls", text: "Download .pls" }),
+          make("a", { class: "chip-btn", href: playlistHref("m3u", name, s.url), download: slug + ".m3u", text: "Download .m3u" }),
+          make("a", { class: "chip-btn", href: s.url, target: "_blank", rel: "noopener", text: "Open direct" })
         ])
       ]));
     });
-    grid.appendChild(card);
+    $("[data-links]").appendChild(card);
   });
 
-  /* ---------- init ---------- */
+  /* ================= about & contact ================= */
 
-  $("[data-tagline]").textContent = cfg.tagline + ".";
+  (cfg.about || []).forEach(function (p) { $("[data-about]").appendChild(make("p", { text: p })); });
+  (cfg.genres || []).forEach(function (g) { $("[data-genres]").appendChild(make("li", { text: g })); });
+
+  var socialNames = { facebook: "Facebook", instagram: "Instagram", x: "X", youtube: "YouTube", tiktok: "TikTok", discord: "Discord" };
+  var actions = $("[data-contact-actions]");
+  if (cfg.contact && cfg.contact.email) {
+    actions.appendChild(make("a", { class: "chip-btn primary", href: "mailto:" + cfg.contact.email, text: "Email us" }));
+  }
+  Object.keys(cfg.socials || {}).forEach(function (k) {
+    var url = cfg.socials[k];
+    if (url) actions.appendChild(make("a", { class: "chip-btn", href: url, target: "_blank", rel: "noopener", text: socialNames[k] || k }));
+  });
+  if (!actions.children.length) { $("[data-contact]").hidden = true; $("[data-contact-nav]").hidden = true; }
+
+  /* ================= mini player ================= */
+
+  el.mini.hidden = false;
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      el.mini.classList.toggle("show", !entries[0].isIntersecting);
+    }, { rootMargin: "-80px 0px 0px 0px" }).observe($("#listen"));
+  }
+
+  /* ================= init ================= */
+
+  $("[data-tagline]").textContent = cfg.tagline;
   $("[data-year]").textContent = new Date().getFullYear();
-  selectServer(current, false);
+  renderQuality();
   setState("idle");
+  renderRecent(local);
+  refreshMeta();
   scheduleMeta();
-  if (isBlockedMixed(streamOf(current).url)) {
-    setStatus("Heads up: this page is served over https and the streams are http, so browsers may block the web player. The links below still work in any player.", "warn");
+  if (blocked(stream().url)) {
+    setStatus("The web player needs a secure (https) stream, coming soon. Until then, use a link under “Listen anywhere”.", "warn");
   }
 })();
