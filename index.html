@@ -1,54 +1,131 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>AvRack Radio :: Mixed Music</title>
-    <style>
-        body { background: #121212; color: #e0e0e0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; padding: 40px 20px; }
-        h1 { color: #ffcc00; margin-bottom: 10px; }
-        .container { max-width: 500px; margin: 0 auto; background: #1e1e1e; padding: 30px; border-radius: 15px; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-        .stream-box { margin-bottom: 30px; padding: 15px; border-bottom: 1px solid #333; }
-        .stream-box:last-child { border-bottom: none; }
-        p { margin: 5px 0 15px; font-size: 0.9em; color: #aaa; }
-        audio { width: 100%; height: 40px; border-radius: 5px; }
-        .status-badge { display: inline-block; padding: 4px 12px; background: #28a745; color: white; border-radius: 20px; font-size: 0.8em; margin-bottom: 20px; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AvRack Radio — A to Z in music genre</title>
+  <meta name="description" content="AvRack Radio: internet radio from A to Z in music genre. Listen live in your browser or in your own player.">
+  <meta name="theme-color" content="#0e0f12">
+  <meta property="og:title" content="AvRack Radio">
+  <meta property="og:description" content="Internet radio from A to Z in music genre. Listen live.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <a class="skip" href="#player">Skip to player</a>
 
-    <div class="container">
-        <h1>AvRack Radio</h1>
-        <div class="status-badge">LIVE ON AIR</div>
-        <p>A to Z in Music Genre</p>
-
-        <!-- Broadband Stream (256Kbps AAC) -->
-        <div class="stream-box">
-            <strong>Broadband (High Quality)</strong>
-            <p>256Kbps AAC :: /high</p>
-            <audio id="highPlayer" controls preload="none">
-                <source src="http://avrack.servemp3.com" type="audio/aac">
-                Your browser does not support the audio element.
-            </audio>
-        </div>
-
-        <!-- Mobile Stream (64Kbps AAC+) -->
-        <div class="stream-box">
-            <strong>Mobile / Low Bandwidth</strong>
-            <p>64Kbps AAC+ :: /mobile</p>
-            <audio id="mobilePlayer" controls preload="none">
-                <source src="http://avrack.servemp3.com" type="audio/aac">
-                Your browser does not support the audio element.
-            </audio>
-        </div>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="AvRack Radio home">
+        <img src="assets/logo.svg" alt="" width="32" height="32">
+        <span>AvRack<b>Radio</b></span>
+      </a>
+      <nav aria-label="Main">
+        <a href="#player">Listen</a>
+        <a href="#streams">Streams</a>
+        <a href="#apps">Your own player</a>
+      </nav>
     </div>
+  </header>
 
-    <script>
-        // Only allow one stream to play at a time to save your bandwidth
-        const high = document.getElementById('highPlayer');
-        const mobile = document.getElementById('mobilePlayer');
+  <main id="top">
+    <!-- Hero + player -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Streaming 24/7</p>
+          <h1>AvRack <span class="accent">Radio</span></h1>
+          <p class="lede" data-tagline>A to Z in music genre.</p>
+          <p class="sub">Press play to listen here, or take the stream into any player you like: VLC, Winamp, foobar2000, your phone or your car.</p>
+          <div class="hero-actions">
+            <a class="btn btn-ghost" href="#streams">Get stream links</a>
+          </div>
+        </div>
 
-        high.onplay = () => mobile.pause();
-        mobile.onplay = () => high.pause();
-    </script>
+        <div class="player" id="player" aria-label="Web player">
+          <div class="player-top">
+            <div class="art" aria-hidden="true">
+              <img src="assets/logo.svg" alt="">
+              <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <div class="meta">
+              <span class="badge" data-state-badge>Ready</span>
+              <p class="now-label">Now playing</p>
+              <p class="now-title" data-now-title>AvRack Radio</p>
+              <p class="now-sub" data-now-sub>256 kbps AAC</p>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button class="play" type="button" data-play aria-label="Play">
+              <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+              <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2"/></svg>
+              <span class="spinner" aria-hidden="true"></span>
+            </button>
+
+            <div class="volume">
+              <button class="mute" type="button" data-mute aria-label="Mute">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z"/><path class="w1" d="M14.5 9.2a4 4 0 0 1 0 5.6"/><path class="w2" d="M17 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="x" d="M15 9.5l5 5m0-5l-5 5"/></svg>
+              </button>
+              <input type="range" min="0" max="100" value="80" data-volume aria-label="Volume">
+            </div>
+          </div>
+
+          <div class="source">
+            <span class="source-label" id="source-label">Server</span>
+            <div class="seg" role="radiogroup" aria-labelledby="source-label" data-source-group></div>
+          </div>
+
+          <p class="status" data-status role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Direct links -->
+    <section class="section" id="streams">
+      <div class="wrap">
+        <h2>Stream links</h2>
+        <p class="section-sub">The same broadcast is on two servers, each in two qualities. Copy a link into your player, or download a playlist file and open it.</p>
+        <div class="stream-grid" data-stream-grid></div>
+      </div>
+    </section>
+
+    <!-- Apps -->
+    <section class="section alt" id="apps">
+      <div class="wrap">
+        <h2>Listen in your own player</h2>
+        <div class="app-grid">
+          <article class="card">
+            <h3>Desktop</h3>
+            <p><b>VLC:</b> Media → Open Network Stream, then paste a link.</p>
+            <p><b>foobar2000, Winamp, iTunes:</b> download the <code>.pls</code> or <code>.m3u</code> file and open it.</p>
+          </article>
+          <article class="card">
+            <h3>Phone</h3>
+            <p>Any app that takes a stream URL works, such as VLC for mobile or a radio app with an “add custom station” option.</p>
+            <p>On mobile data, the <b>64 kbps AAC+</b> stream uses about 29&nbsp;MB an hour.</p>
+          </article>
+          <article class="card">
+            <h3>Which quality?</h3>
+            <p><b>256 kbps AAC</b> is the full-quality stream, about 115&nbsp;MB an hour.</p>
+            <p><b>64 kbps AAC+</b> holds up well and suits slow or metered connections.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>© <span data-year></span> AvRack Radio</p>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </footer>
+
+  <audio data-audio preload="none"></audio>
+
+  <script src="js/config.js"></script>
+  <script src="js/player.js"></script>
 </body>
 </html>
