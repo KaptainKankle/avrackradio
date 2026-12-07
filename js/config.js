@@ -6,7 +6,8 @@
  * (scheme://host:port/mount).
  *
  * Icecast mounts /high and /mobile are confirmed.
- * TODO: confirm the Icecast port (80 assumed) and the SHOUTcast port and stream ids.
+ * Icecast server: stream.avrackradio.com:15850.
+ * TODO: confirm the SHOUTcast port and stream ids.
  */
 window.AVRACK_CONFIG = {
   stationName: "AvRack Radio",
@@ -20,10 +21,10 @@ window.AVRACK_CONFIG = {
     icecast: {
       label: "Icecast",
       // Icecast's built-in status page. Used to show the current song.
-      statusUrl: "http://avrack.servemp3.com/status-json.xsl",
+      statusUrl: "http://stream.avrackradio.com:15850/status-json.xsl",
       streams: {
-        high:   { url: "http://avrack.servemp3.com/high",   bitrate: "256 kbps", codec: "AAC" },
-        mobile: { url: "http://avrack.servemp3.com/mobile", bitrate: "64 kbps",  codec: "AAC+" }
+        high:   { url: "http://stream.avrackradio.com:15850/high",   bitrate: "256 kbps", codec: "AAC" },
+        mobile: { url: "http://stream.avrackradio.com:15850/mobile", bitrate: "64 kbps",  codec: "AAC+" }
       }
     },
     shoutcast: {
