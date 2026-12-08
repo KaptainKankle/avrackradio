@@ -189,7 +189,11 @@
       if (t !== lastTitle) return;
       applyArt(info);
       setMediaSession(p, info);
-      if (info && info.url) { el.apple.href = info.url; el.apple.hidden = false; }
+      if (info && info.url) {
+        el.apple.href = info.url;
+        el.apple.textContent = "Find on " + info.source;
+        el.apple.hidden = false;
+      }
     });
   }
 
@@ -309,27 +313,60 @@
   function norm(s) { return (s || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, ""); }
   function cleanTitle(s) { return s.replace(/\s*[\(\[][^\)\]]*[\)\]]/g, "").replace(/\s+(feat\.?|ft\.?)\s.*$/i, "").trim(); }
 
+  function artistMatches(want, name) {
+    var n = norm(name).slice(0, 8);
+    return !want || norm(name).indexOf(want) !== -1 || want.indexOf(n) !== -1;
+  }
+
+  // Apple's iTunes search. Chrome/Firefox/Edge on iPhone and iPad get redirected to
+  // the Apple Music app (a musics:// link) instead of results, so that fails there.
+  function itunesArt(p, term) {
+    return fetch("https://itunes.apple.com/search?media=music&entity=song&limit=8&term=" + encodeURIComponent(term))
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        var want = norm(p.artist).slice(0, 8);
+        var r = (j.results || []).filter(function (r) { return r.artworkUrl100 && artistMatches(want, r.artistName); })[0];
+        return r ? {
+          art: r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/600x600bb."),
+          thumb: r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/120x120bb."),
+          url: r.trackViewUrl || r.collectionViewUrl || "", source: "Apple Music"
+        } : null;
+      });
+  }
+
+  // Deezer's search, through JSONP (it sends no CORS headers). Works in every browser.
+  var jsonpN = 0;
+  function jsonp(url) {
+    return new Promise(function (resolve, reject) {
+      var name = "__avrackCb" + (++jsonpN);
+      var tag = document.createElement("script");
+      var timer = setTimeout(function () { done(); reject(new Error("timeout")); }, 8000);
+      function done() { clearTimeout(timer); delete window[name]; tag.remove(); }
+      window[name] = function (data) { done(); resolve(data); };
+      tag.onerror = function () { done(); reject(new Error("load failed")); };
+      tag.src = withParam(url, "callback", name);
+      document.head.appendChild(tag);
+    });
+  }
+  function deezerArt(p, term) {
+    return jsonp("https://api.deezer.com/search?limit=8&output=jsonp&q=" + encodeURIComponent(term))
+      .then(function (j) {
+        var want = norm(p.artist).slice(0, 8);
+        var r = (j && j.data || []).filter(function (r) { return r.album && r.album.cover_xl && artistMatches(want, r.artist && r.artist.name); })[0];
+        return r ? { art: r.album.cover_xl, thumb: r.album.cover_medium || r.album.cover_xl, url: r.link || "", source: "Deezer" } : null;
+      });
+  }
+
+  // iTunes first; if it fails or finds nothing, Deezer.
   function lookupArt(t) {
     if (!cfg.artwork) return Promise.resolve(null);
     if (artCache[t]) return artCache[t];
     var p = parseTitle(t);
     var term = (p.artist + " " + cleanTitle(p.title)).trim();
-    artCache[t] = fetch("https://itunes.apple.com/search?media=music&entity=song&limit=8&term=" + encodeURIComponent(term))
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        var want = norm(p.artist).slice(0, 8);
-        var hits = (j.results || []).filter(function (r) {
-          return r.artworkUrl100 && (!want || norm(r.artistName).indexOf(want) !== -1 || want.indexOf(norm(r.artistName).slice(0, 8)) !== -1);
-        });
-        var r = hits[0];
-        if (!r) return null;
-        return {
-          art: r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/600x600bb."),
-          thumb: r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/120x120bb."),
-          url: r.trackViewUrl || r.collectionViewUrl || ""
-        };
-      })
-      .catch(function () { delete artCache[t]; return null; });
+    function fallback() { return deezerArt(p, term).catch(function () { return null; }); }
+    artCache[t] = itunesArt(p, term)
+      .then(function (info) { return info || fallback(); }, fallback)
+      .then(function (info) { if (!info) delete artCache[t]; return info; });
     return artCache[t];
   }
 
