@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AvRack Radio</title>
+  <!--
+    AvRack Radio Cast receiver: what a Chromecast / Google TV shows when someone casts the station.
+    Registered in the Google Cast SDK Developer Console as a Custom Receiver at
+    https://avrackradio.com/cast/receiver.html. It plays the stream the sender asks for and keeps
+    the screen (cover, title, artist) and the sender's notification up to date as songs change,
+    using the same artwork order as the website: the song's own RadioBOSS cover, Apple, Deezer
+    album cover, Deezer artist photo, the AvRack logo.
+    Open receiver.html?preview in a normal browser to see the screen without a Cast device.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0b10; --text: #f4f4f7; --muted: #a5a5b4; --faint: #73738a;
+      --grad: linear-gradient(90deg, #ff3d6e, #ffa02e);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); }
+    body { font-family: "Inter", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+    #media { display: none; }
+
+    /* blurred cover behind everything */
+    .ambient { position: fixed; inset: -10%; background-size: cover; background-position: center;
+      filter: blur(80px) saturate(1.3); opacity: .35; transition: background-image 1s ease, opacity 1s ease; }
+    .ambient::after { content: ""; position: fixed; inset: 0;
+      background: radial-gradient(ellipse at 30% 50%, transparent 0, rgba(11, 11, 16, .65) 70%), linear-gradient(rgba(11,11,16,.2), rgba(11,11,16,.75)); }
+
+    .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6vw; padding: 0 8vw; }
+    .cover { flex: none; width: 39vw; max-width: 69vh; aspect-ratio: 1; border-radius: 1.4vw; overflow: hidden;
+      background: #1b1b24; box-shadow: 0 3vh 8vh rgba(0, 0, 0, .55); position: relative; }
+    .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .8s ease; }
+    .cover img.show { opacity: 1; }
+    .info { flex: 1; min-width: 0; }
+    .label { font: 600 1.25vw/1 "Inter", sans-serif; letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
+    .title { margin-top: 1.6vh; font: 700 3.9vw/1.08 "Space Grotesk", "Inter", sans-serif; letter-spacing: -.02em;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .title.long { font-size: 3.1vw; }
+    .artist { margin-top: 1.4vh; font: 500 2.1vw/1.2 "Inter", sans-serif; color: var(--muted);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .bar { margin-top: 4.5vh; width: 9vw; height: .5vh; min-height: 4px; border-radius: 4px; background: var(--grad); }
+    .station { margin-top: 2vh; display: flex; align-items: center; gap: .9vw; font: 500 1.45vw/1 "Inter", sans-serif; color: var(--muted); }
+    .station img { width: 2.6vw; height: 2.6vw; border-radius: 22%; }
+    .live { margin-left: .6vw; display: inline-flex; align-items: center; gap: .5vw; padding: .5vh .8vw; border-radius: 99px;
+      font: 700 .95vw/1 "Inter", sans-serif; letter-spacing: .12em; color: #38d996; background: rgba(56, 217, 150, .14); }
+    .live i { width: .6vw; height: .6vw; border-radius: 50%; background: currentColor; animation: pulse 1.6s ease-out infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 .7vw transparent; } }
+    body:not(.playing) .live { color: #ff7a98; background: rgba(255, 61, 110, .14); }
+    body:not(.playing) .live i { animation: none; }
+
+    /* waiting screen, before anything is cast */
+    .idle { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; }
+    .idle img { width: 14vw; border-radius: 22%; box-shadow: 0 3vh 8vh rgba(255, 61, 110, .3); }
+    .idle h1 { font: 700 4vw/1 "Space Grotesk", sans-serif; }
+    .idle p { font: 500 1.6vw/1.3 "Inter", sans-serif; color: var(--muted); }
+    body.waiting .screen { display: none; }
+    body.waiting .idle { display: flex; }
+  </style>
+</head>
+<body class="waiting">
+  <div class="ambient" id="ambient"></div>
+
+  <main class="screen">
+    <div class="cover"><img id="coverA" alt=""><img id="coverB" alt=""></div>
+    <div class="info">
+      <p class="label">Now playing</p>
+      <h1 class="title" id="title">AvRack Radio</h1>
+      <p class="artist" id="artist"></p>
+      <div class="bar"></div>
+      <p class="station"><img src="../assets/icons/icon-192.png" alt="">AvRack Radio · A to Z In Music Genre <span class="live"><i></i><span id="liveText">LIVE</span></span></p>
+    </div>
+  </main>
+
+  <div class="idle">
+    <img src="../assets/icons/icon-512.png" alt="">
+    <h1>AvRack Radio</h1>
+    <p>A to Z In Music Genre</p>
+  </div>
+
+  <audio id="media"></audio>
+
+  <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  <script>
+  (function () {
+    "use strict";
+    var STREAM_HOST = "https://stream.avrackradio.com/";
+    var STATUS = STREAM_HOST + "status-json.xsl", COVER = STREAM_HOST + "cover.json", HISTORY = STREAM_HOST + "history.json";
+    var LOGO = new URL("../assets/icons/icon-512.png", location.href).href;
+    var preview = /[?&]preview\b/.test(location.search);
+    var $ = function (id) { return document.getElementById(id); };
+
+    /* ---------- screen ---------- */
+
+    var front = $("coverA"), back = $("coverB"), shownArt = "";
+    function showArt(url) {
+      url = url || LOGO;
+      if (url === shownArt) return;
+      var img = new Image();
+      img.onload = function () {
+        shownArt = url;
+        back.src = url; back.classList.add("show"); front.classList.remove("show");
+        var t = front; front = back; back = t;        // crossfade between the two <img>s
+        $("ambient").style.backgroundImage = 'url("' + url + '")';
+      };
+      img.onerror = function () { if (url !== LOGO) showArt(LOGO); };
+      img.src = url;
+    }
+
+    function parse(t) {
+      var i = t.indexOf(" - ");
+      return i > 0 ? { artist: t.slice(0, i).trim(), title: t.slice(i + 3).trim() } : { artist: "", title: t.trim() };
+    }
+
+    /* ---------- artwork: own RadioBOSS cover → Apple → Deezer → artist photo → logo ---------- */
+
+    function norm(s) { return (s || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, ""); }
+    function matches(want, name) { var n = norm(name); want = norm(want).slice(0, 8); return !want || n.indexOf(want) !== -1 || want.indexOf(n.slice(0, 8)) !== -1; }
+    function clean(s) { return s.replace(/\s*[\(\[][^\)\]]*[\)\]]/g, "").replace(/\s+(feat\.?|ft\.?)\s.*$/i, "").trim(); }
+    function getJson(url) { return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+    var jsonpN = 0;
+    function jsonp(url) {
+      return new Promise(function (resolve, reject) {
+        var name = "__avrack" + (++jsonpN), s = document.createElement("script");
+        var timer = setTimeout(function () { done(); reject(new Error("timeout")); }, 8000);
+        function done() { clearTimeout(timer); delete window[name]; s.remove(); }
+        window[name] = function (d) { done(); resolve(d); };
+        s.onerror = function () { done(); reject(new Error("failed")); };
+        s.src = url + (url.indexOf("?") < 0 ? "?" : "&") + "callback=" + name;
+        document.head.appendChild(s);
+      });
+    }
+    function none() { return null; }
+
+    var artCache = {};
+    function lookupArt(t, v) {
+      if (v) return Promise.resolve(STREAM_HOST + "covers/" + v + ".jpg");
+      if (artCache[t]) return artCache[t];
+      var p = parse(t), term = encodeURIComponent((p.artist + " " + clean(p.title)).trim());
+      var apple = getJson("https://itunes.apple.com/search?media=music&entity=song&limit=8&term=" + term).then(function (j) {
+        var r = (j.results || []).filter(function (r) { return r.artworkUrl100 && matches(p.artist, r.artistName); })[0];
+        return r ? r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/1000x1000bb.") : null;
+      }).catch(none);
+      var deezer = jsonp("https://api.deezer.com/search?limit=8&output=jsonp&q=" + term).then(function (j) {
+        var r = (j.data || []).filter(function (r) { return r.album && r.album.cover_xl && matches(p.artist, r.artist && r.artist.name); })[0];
+        return r ? r.album.cover_xl : null;
+      }).catch(none);
+      var artist = p.artist ? jsonp("https://api.deezer.com/search/artist?limit=5&output=jsonp&q=" + encodeURIComponent(p.artist)).then(function (j) {
+        var r = (j.data || []).filter(function (r) { return r.picture_xl && r.picture_xl.indexOf("/artist//") < 0 && matches(p.artist, r.name); })[0];
+        return r ? r.picture_xl : null;
+      }).catch(none) : Promise.resolve(null);
+      artCache[t] = apple.then(function (a) { return a || deezer; }).then(function (a) { return a || artist; })
+        .then(function (a) { if (!a) delete artCache[t]; return a; });
+      return artCache[t];
+    }
+
+    /* ---------- now playing: follow the live stream ---------- */
+
+    var current = "", currentV = null;
+    function refresh() {
+      Promise.all([getJson(STATUS).catch(none), getJson(COVER).catch(none)]).then(function (res) {
+        var src = res[0] && res[0].icestats && [].concat(res[0].icestats.source || []);
+        var hit = src && (src.filter(function (s) { return /\/high$/.test(s.listenurl || ""); })[0] || src[0]);
+        if (!hit) return;
+        var t = (hit.title || "").trim();
+        if (hit.artist && t.indexOf(hit.artist) === -1) t = hit.artist + " - " + t;
+        if (!t) return;
+        var cover = res[1];
+        var v = cover && cover.title === t ? cover.v : null;
+        if (t === current && v === currentV) return;
+        var changed = t !== current;
+        current = t; currentV = v;
+        var p = parse(t);
+        if (changed) {
+          $("title").textContent = p.title;
+          $("title").classList.toggle("long", p.title.length > 34);
+          $("artist").textContent = p.artist;
+        }
+        lookupArt(t, v).then(function (art) {
+          if (t !== current) return;
+          showArt(art);
+          updateSender(p, art || LOGO);
+        });
+      });
+    }
+
+    /* ---------- Cast receiver ---------- */
+
+    var pm = null;
+    // Keep the sender's notification / lock screen in step with the song on screen.
+    function updateSender(p, art) {
+      if (!pm) return;
+      var mi = pm.getMediaInformation();
+      if (!mi) return;
+      var md = new cast.framework.messages.MusicTrackMediaMetadata();
+      md.title = p.title;
+      md.artist = p.artist || "AvRack Radio";
+      md.albumName = "AvRack Radio";
+      md.images = [new cast.framework.messages.Image(art)];
+      mi.metadata = md;
+      try { pm.setMediaInformation(mi, true); } catch (e) { /* older firmware: screen still updates */ }
+    }
+
+    function setPlaying(on) {
+      document.body.classList.toggle("playing", on);
+      $("liveText").textContent = on ? "ON AIR" : "LIVE";
+    }
+
+    if (!preview && window.cast && cast.framework) {
+      var context = cast.framework.CastReceiverContext.getInstance();
+      pm = context.getPlayerManager();
+      pm.setMediaElement($("media"));
+      var E = cast.framework.events.EventType;
+
+      // Whatever the sender asks for, it's our live stream: mark it live so the TV doesn't show a seek bar.
+      pm.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, function (req) {
+        if (req.media) {
+          req.media.streamType = cast.framework.messages.StreamType.LIVE;
+          if (!req.media.contentType) req.media.contentType = "audio/aac";
+        }
+        return req;
+      });
+      pm.addEventListener(E.PLAYER_LOAD_COMPLETE, function () {
+        document.body.classList.remove("waiting");
+        current = ""; refresh();
+      });
+      pm.addEventListener(E.PLAYING, function () { setPlaying(true); });
+      pm.addEventListener([E.PAUSE, E.ENDED, E.ABORT, E.ERROR], function () { setPlaying(false); });
+      pm.addEventListener(E.MEDIA_FINISHED, function () { setPlaying(false); document.body.classList.add("waiting"); });
+
+      var opts = new cast.framework.CastReceiverOptions();
+      opts.supportedCommands = cast.framework.messages.Command.ALL_BASIC_MEDIA;
+      opts.maxInactivity = 3600;
+      context.start(opts);
+    } else {
+      // Preview in a normal browser: show the screen as if playing.
+      document.body.classList.remove("waiting");
+      setPlaying(true);
+    }
+
+    refresh();
+    setInterval(refresh, 5000);
+  })();
+  </script>
+</body>
+</html>

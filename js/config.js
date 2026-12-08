@@ -46,6 +46,10 @@ window.AVRACK_CONFIG = {
     }
   ],
 
+  // Chromecast: the App ID of the AvRack receiver (cast/receiver.html), from the Google Cast
+  // SDK Developer Console. Empty = Google's standard receiver (station name and logo only).
+  castAppId: "",
+
   // Recently played: a JSON list kept by the music server, newest first:
   //   [{ "t": 1765000000, "title": "Artist - Title" }, ...]   (t = unix seconds)
   // Kept by a scheduled task on the music PC (C:\AvRack\update-history.ps1).

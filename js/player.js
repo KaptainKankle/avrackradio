@@ -831,7 +831,8 @@
     var F = cast.framework;
     castCtx = F.CastContext.getInstance();
     castCtx.setOptions({
-      receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
+      // The AvRack receiver (live cover, title, artist) once registered; Google's standard one until then.
+      receiverApplicationId: cfg.castAppId || chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
       autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
     });
     function onCastState() {
