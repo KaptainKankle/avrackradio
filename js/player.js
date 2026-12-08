@@ -37,7 +37,15 @@
   // Apple devices play the HLS copy (AirPlay to TVs needs it). navigator.vendor is Apple's for
   // Safari and for every browser on iPhone/iPad; Chrome/Edge/Firefox on a Mac report their own.
   var useHls = /Apple/.test(navigator.vendor || "") && !!audio.canPlayType("application/vnd.apple.mpegurl");
-  function streamUrl() { var s = stream(); return useHls && s.hls ? s.hls : s.url; }
+  // While AirPlaying, play hls/tv.m3u8: the same 256k audio plus a "Now Playing" card picture,
+  // because TVs play the stream themselves and only show what's in it. Not used otherwise:
+  // the picture costs ~67 kbps.
+  var airplayTv = false;
+  function streamUrl() {
+    var s = stream();
+    if (useHls && airplayTv && s.hls) return s.hls.replace(/[^\/]+\.m3u8$/, "tv.m3u8");
+    return useHls && s.hls ? s.hls : s.url;
+  }
 
   /* ================= playback ================= */
 
@@ -435,9 +443,10 @@
   setInterval(function () {
     if (syncLabel) {
       var pw = playheadWall();
+      var which = useHls ? (streamUrl().match(/[^\/]+\.m3u8$/) || [""])[0] : "";
       syncLabel.textContent = !useHls ? "Stream: live (not HLS)"
-        : pw === null ? "Stream: HLS (timing not known yet)"
-        : "Stream: HLS, hearing " + Math.round((Date.now() - pw) / 1000) + " s behind live";
+        : pw === null ? "Stream: HLS " + which + " (timing not known yet)"
+        : "Stream: HLS " + which + ", hearing " + Math.round((Date.now() - pw) / 1000) + " s behind live";
     }
     var w = syncedWall();
     if (w === null) return;
@@ -777,11 +786,21 @@
       airplayBtn.hidden = e.availability !== "available" && !audio.webkitCurrentPlaybackTargetIsWireless;
       if (diagLabel) diagLabel.textContent = diagLabel.textContent.replace(/^AirPlay: [^·]*/, "AirPlay: " + (e.availability === "available" ? "devices found " : "no devices found "));
     });
+    var airplayTimer = null;
     audio.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", function () {
       var on = audio.webkitCurrentPlaybackTargetIsWireless;
       airplayBtn.classList.toggle("on", on);
       if (on) airplayBtn.hidden = false;
       setStatus(on ? "Playing on AirPlay." : "");
+      // Switch to (or back from) the stream with the picture once AirPlay has settled, so a
+      // brief flicker in the route doesn't restart playback twice.
+      clearTimeout(airplayTimer);
+      airplayTimer = setTimeout(function () {
+        var now = audio.webkitCurrentPlaybackTargetIsWireless;
+        if (now === airplayTv) return;
+        airplayTv = now;
+        if (wantPlaying) { retried = false; start(); }
+      }, 1200);
     });
     airplayBtn.addEventListener("click", function () {
       if (!wantPlaying) { retried = false; start(); } // the picker needs something to send
