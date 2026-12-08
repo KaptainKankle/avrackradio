@@ -1,6 +1,6 @@
 {
   "name": "AvRack Radio",
-  "short_name": "AvRack",
+  "short_name": "AvRack Radio",
   "description": "Internet radio from A to Z in music genre. Listen live, 24/7.",
   "id": "/",
   "start_url": "/",
