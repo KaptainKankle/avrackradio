@@ -122,7 +122,8 @@
   }
   el.vol.addEventListener("input", function () { audio.muted = false; applyVolume(+el.vol.value); store.set("volume", el.vol.value); });
   el.mute.addEventListener("click", function () { audio.muted = !audio.muted; applyVolume(+el.vol.value); });
-  applyVolume(+store.get("volume", 80));
+  // Start at full volume so the device's own volume is in charge; the slider only turns it down.
+  applyVolume(+store.get("volume", 100));
 
   /* ================= quality ================= */
 
