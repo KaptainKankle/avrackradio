@@ -192,22 +192,34 @@
     return i > 0 ? { artist: t.slice(0, i).trim(), title: t.slice(i + 3).trim() } : { artist: "", title: t.trim() };
   }
 
+  // Station artwork and the Apple/Deezer lookup run at the same time. Whichever cover is ready
+  // first is shown; the station's own artwork replaces a looked-up one when it arrives, since it
+  // is the exact cover from the file. The store link always comes from the lookup.
   var artTriedAt = 0;
   function loadArt(t, p) {
     artTriedAt = Date.now();
-    lookupArt(t).then(function (info) {
-      if (!info) return info;
+    var ownShown = false, anyShown = false;
+    function ready(info) {
+      if (!info) return Promise.resolve(null);
       return preload(info.art).then(function (ok) { return ok ? info : null; });
-    }).then(function (info) {
-      if (t !== lastTitle) return;
+    }
+    function show(info) {
+      if (t !== lastTitle || !info) return;
       applyArt(info);
       setMediaSession(p, info);
-      if (info && info.url) {
+      anyShown = true;
+    }
+    var own = stationArt(t).then(ready).then(function (info) { if (info) { show(info); ownShown = true; } });
+    var found = lookupArt(t, true).then(function (info) {
+      if (t === lastTitle && info && info.url) {
         el.apple.href = info.url;
-        el.apple.textContent = "Find on " + info.source;
+        el.apple.textContent = info.artistPhoto ? "Find " + p.artist + " on " + info.source : "Find on " + info.source;
         el.apple.hidden = false;
       }
-    });
+      return ready(info);
+    }).then(function (info) { if (!ownShown) show(info); });
+    // Nothing anywhere: show the logo rather than the previous song's cover.
+    Promise.all([own, found]).then(function () { if (t === lastTitle && !anyShown) applyArt(null); });
   }
 
   function showNow(t) {
@@ -417,23 +429,64 @@
     try { localStorage.setItem(ART_KEY, JSON.stringify(artMemory)); } catch (e) { /* storage full or blocked */ }
   }
 
-  // Apple and Deezer are asked at the same time; Apple's cover wins when it has one,
-  // otherwise Deezer's answer is already on its way. A repeat song needs no lookup at all.
-  function lookupArt(t) {
+  // Last resort before the logo: a photo of the artist (Deezer has one for almost everyone).
+  function deezerArtist(p) {
+    if (!p.artist) return Promise.resolve(null);
+    return jsonp("https://api.deezer.com/search/artist?limit=5&output=jsonp&q=" + encodeURIComponent(p.artist))
+      .then(function (j) {
+        var want = norm(p.artist).slice(0, 8);
+        var r = (j && j.data || []).filter(function (r) {
+          return r.picture_xl && r.picture_xl.indexOf("/artist//") === -1 && artistMatches(want, r.name); // skip Deezer's blank placeholder
+        })[0];
+        return r ? { art: r.picture_xl, thumb: r.picture_medium || r.picture_xl, url: r.link || "", source: "Deezer", artistPhoto: true } : null;
+      });
+  }
+
+  // Apple → Deezer cover → Deezer artist photo. For the current song (urgent) all three are
+  // asked at once, so a fallback adds no wait; for the Recently played list they're asked in
+  // turn to go easy on Deezer. Real covers are remembered, so a repeat needs no lookup at all.
+  function lookupArt(t, urgent) {
     if (!cfg.artwork) return Promise.resolve(null);
     if (artCache[t]) return artCache[t];
     if (artMemory[t]) return (artCache[t] = Promise.resolve(artMemory[t]));
     var p = parseTitle(t);
     var term = (p.artist + " " + cleanTitle(p.title)).trim();
-    var apple = itunesArt(p, term).catch(function () { return null; });
-    var deezer = deezerArt(p, term).catch(function () { return null; });
+    function none() { return null; }
+    var apple = itunesArt(p, term).catch(none);
+    var deezer = urgent ? deezerArt(p, term).catch(none) : null;
+    var artist = urgent ? deezerArtist(p).catch(none) : null;
     artCache[t] = apple
-      .then(function (info) { return info || deezer; })
+      .then(function (info) { return info || deezer || deezerArt(p, term).catch(none); })
+      .then(function (info) { return info || artist || deezerArtist(p).catch(none); })
       .then(function (info) {
-        if (info) rememberArt(t, info); else delete artCache[t];
+        if (info && !info.artistPhoto) rememberArt(t, info);
+        if (!info || info.artistPhoto) delete artCache[t]; // try again later for a real cover
         return info;
       });
     return artCache[t];
+  }
+
+  // The station's own artwork for the current song. The music PC updates cover.json a few
+  // seconds after a song change, so ask a few times until it names this song.
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function stationArt(t) {
+    if (!cfg.artwork || !cfg.coverUrl || blocked(cfg.coverUrl)) return Promise.resolve(null);
+    var tries = 0;
+    function attempt() {
+      return fetch(withParam(cfg.coverUrl, "n", Date.now()), { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (j) {
+          if (j && j.title === t) {
+            if (!j.v) return null; // this song has no embedded artwork
+            var url = new URL("cover.jpg?v=" + j.v, cfg.coverUrl).href;
+            return { art: url, thumb: url, url: "", source: "", own: true };
+          }
+          if (++tries < 6 && t === lastTitle) return wait(2000).then(attempt);
+          return null;
+        })
+        .catch(function () { return null; });
+    }
+    return attempt();
   }
 
   // Resolve once the image has actually downloaded, so the cover never appears half-drawn.

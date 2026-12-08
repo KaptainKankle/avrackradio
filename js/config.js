@@ -48,8 +48,12 @@ window.AVRACK_CONFIG = {
   historyUrl: "https://stream.avrackradio.com/history.json",
   historyCount: 12,
 
-  // Look up album art for each song (Apple's free iTunes search, no key needed).
+  // Album art, best first, all requested at once:
+  //  1. the station's own artwork for the current song (embedded in the music file, exported by
+  //     RadioBOSS; coverUrl says which song it belongs to, v is null when the file has none)
+  //  2. Apple (iTunes search)  3. Deezer album cover  4. Deezer artist photo  5. the AvRack logo
   artwork: true,
+  coverUrl: "https://stream.avrackradio.com/cover.json",
 
   // How often to refresh "now playing", in seconds.
   nowPlayingInterval: 15,
