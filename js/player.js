@@ -288,8 +288,9 @@
       artist: p.artist || cfg.stationName,
       album: cfg.stationName,
       artwork: info && info.art
-        ? [{ src: info.art, sizes: "600x600", type: "image/jpeg" }]
-        : [{ src: new URL(LOGO, location.href).href, sizes: "512x512", type: "image/svg+xml" }]
+        ? [{ src: info.art }] // size and format vary by source (own file, Apple, Deezer); let the device read them
+        // PNG, not the SVG logo: iOS/iPadOS ignore SVG artwork in Now Playing.
+        : [{ src: new URL("assets/icons/icon-512.png", location.href).href, sizes: "512x512", type: "image/png" }]
     });
   }
   if ("mediaSession" in navigator) {
