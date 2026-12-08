@@ -18,12 +18,13 @@ window.AVRACK_CONFIG = {
   tagline: "A to Z in music genre",
   genres: ["Rock", "Pop", "Alternative", "Mixed"],
 
-  // The web player (Icecast). Switch these to https once the https proxy is live.
+  // The web player (Icecast), over https through Caddy on the music PC.
+  // Caddy only passes /high, /mobile, /status-json.xsl and /history.json.
   player: {
-    statusUrl: "http://stream.avrackradio.com:15850/status-json.xsl",
+    statusUrl: "https://stream.avrackradio.com/status-json.xsl",
     streams: {
-      high:   { url: "http://stream.avrackradio.com:15850/high",   bitrate: "256 kbps", codec: "AAC",  label: "HQ" },
-      mobile: { url: "http://stream.avrackradio.com:15850/mobile", bitrate: "64 kbps",  codec: "AAC+", label: "Data saver" }
+      high:   { url: "https://stream.avrackradio.com/high",   bitrate: "256 kbps", codec: "AAC",  label: "HQ" },
+      mobile: { url: "https://stream.avrackradio.com/mobile", bitrate: "64 kbps",  codec: "AAC+", label: "Data saver" }
     }
   },
 
@@ -47,8 +48,9 @@ window.AVRACK_CONFIG = {
 
   // Recently played: a JSON list kept by the music server, newest first:
   //   [{ "t": 1765000000, "title": "Artist - Title" }, ...]   (t = unix seconds)
-  // Leave null and the site lists the songs played while the page is open.
-  historyUrl: null,
+  // Kept by a scheduled task on the music PC (C:\AvRack\update-history.ps1).
+  // Set to null and the site lists the songs played while the page is open.
+  historyUrl: "https://stream.avrackradio.com/history.json",
   historyCount: 12,
 
   // Look up album art for each song (Apple's free iTunes search, no key needed).
