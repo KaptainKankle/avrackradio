@@ -157,6 +157,11 @@ nav a:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
 .icon-btn .x { display: none; }
 .is-muted .icon-btn .w1, .is-muted .icon-btn .w2 { display: none; }
 .is-muted .icon-btn .x { display: block; }
+.icon-btn.filled svg { fill: currentColor; stroke: none; }
+.icon-btn.on { color: var(--accent-2); }
+.cast-btns { display: flex; gap: 2px; }
+.cast-btns:not(:has(button:not([hidden]))) { display: none; }
+.is-casting .bars { opacity: 1; }
 
 input[type="range"] {
   --fill: 100%;

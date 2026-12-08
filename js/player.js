@@ -125,6 +125,7 @@
   }, 5000);
 
   function toggle() {
+    if (casting) { castToggle(); return; }
     if (wantPlaying) { stop(); setStatus(""); }
     else { retried = false; setStatus(""); start(); }
   }
@@ -174,6 +175,7 @@
     quality = k;
     store.set("quality", k);
     renderQuality();
+    if (casting) { castLoad(); return; }
     if (wantPlaying) { retried = false; start(); }
   }
   el.quality.addEventListener("keydown", function (e) {
@@ -649,6 +651,131 @@
     if (url) actions.appendChild(make("a", { class: "chip-btn", href: url, target: "_blank", rel: "noopener", text: socialNames[k] || k }));
   });
   if (!actions.children.length) { $("[data-contact]").hidden = true; $("[data-contact-nav]").hidden = true; }
+
+  /* ================= casting: AirPlay and Chromecast ================= */
+
+  var casting = false;              // a Chromecast session is active
+  var castCtx = null, remote = null, remoteCtl = null;
+  var castBtn = $("[data-cast]"), airplayBtn = $("[data-airplay]");
+
+  // AirPlay (Safari and other WebKit browsers on Apple devices): Apple's own picker.
+  if (window.WebKitPlaybackTargetAvailabilityEvent && audio.webkitShowPlaybackTargetPicker) {
+    audio.setAttribute("x-webkit-airplay", "allow");
+    audio.addEventListener("webkitplaybacktargetavailabilitychanged", function (e) {
+      airplayBtn.hidden = e.availability !== "available";
+    });
+    audio.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", function () {
+      var on = audio.webkitCurrentPlaybackTargetIsWireless;
+      airplayBtn.classList.toggle("on", on);
+      setStatus(on ? "Playing on AirPlay." : "");
+    });
+    airplayBtn.addEventListener("click", function () {
+      if (!wantPlaying) { retried = false; start(); } // the picker needs something to send
+      audio.webkitShowPlaybackTargetPicker();
+    });
+  }
+
+  // Chromecast (Chrome on Android, Windows, Mac). Google's Cast library is loaded only in
+  // Chrome, never on iPhone/iPad (Chrome there can't cast from web pages).
+  var appleMobile = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (window.chrome && !appleMobile && !blocked(stream().url)) {
+    window.__onGCastApiAvailable = function (ok) { if (ok) initCast(); };
+    var castScript = document.createElement("script");
+    castScript.src = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
+    castScript.async = true;
+    document.head.appendChild(castScript);
+  }
+
+  function initCast() {
+    var F = cast.framework;
+    castCtx = F.CastContext.getInstance();
+    castCtx.setOptions({
+      receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
+      autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
+    });
+    function onCastState() {
+      var st = castCtx.getCastState();
+      castBtn.hidden = st === F.CastState.NO_DEVICES_AVAILABLE;
+      castBtn.classList.toggle("on", st === F.CastState.CONNECTED);
+    }
+    castCtx.addEventListener(F.CastContextEventType.CAST_STATE_CHANGED, onCastState);
+    onCastState();
+
+    castCtx.addEventListener(F.CastContextEventType.SESSION_STATE_CHANGED, function (e) {
+      var S = F.SessionState;
+      if (e.sessionState === S.SESSION_STARTED) beginCasting(e.session, true);
+      else if (e.sessionState === S.SESSION_RESUMED) beginCasting(e.session, !e.session.getMediaSession());
+      else if (e.sessionState === S.SESSION_ENDED) endCasting();
+    });
+
+    remote = new F.RemotePlayer();
+    remoteCtl = new F.RemotePlayerController(remote);
+    remoteCtl.addEventListener(F.RemotePlayerEventType.PLAYER_STATE_CHANGED, function () {
+      if (!casting) return;
+      var st = remote.playerState;
+      setState(st === "PLAYING" ? "playing" : (st === "BUFFERING" || st === "LOADING") ? "loading" : "idle");
+    });
+  }
+
+  castBtn.addEventListener("click", function () {
+    // Opens Chrome's device list; when already casting it offers "Stop casting".
+    if (castCtx) castCtx.requestSession().catch(function () { /* closed the picker */ });
+  });
+
+  function castDeviceName() {
+    var s = castCtx && castCtx.getCurrentSession();
+    return (s && s.getCastDevice().friendlyName) || "your device";
+  }
+
+  // What the TV/speaker shows. Google's standard receiver can't follow song changes on a live
+  // stream, so it shows the station rather than a title that would go stale.
+  function castMediaInfo() {
+    var s = stream();
+    var mi = new chrome.cast.media.MediaInfo(s.url, "audio/aac");
+    mi.streamType = chrome.cast.media.StreamType.LIVE;
+    var md = new chrome.cast.media.MusicTrackMediaMetadata();
+    md.title = cfg.stationName;
+    md.artist = cfg.tagline;
+    md.albumName = cfg.stationName;
+    md.images = [new chrome.cast.Image(new URL("assets/icons/icon-512.png", location.href).href)];
+    mi.metadata = md;
+    return mi;
+  }
+
+  function castLoad() {
+    var session = castCtx && castCtx.getCurrentSession();
+    if (!session) return;
+    var req = new chrome.cast.media.LoadRequest(castMediaInfo());
+    req.autoplay = true;
+    setState("loading");
+    setStatus("Casting to " + castDeviceName() + ".");
+    session.loadMedia(req).catch(function () {
+      setState("idle");
+      setStatus("Couldn’t start the stream on " + castDeviceName() + ".", "err");
+    });
+  }
+
+  function beginCasting(session, load) {
+    casting = true;
+    body.classList.add("is-casting");
+    if (wantPlaying) stop();   // the device plays it now, not this page
+    setStatus("Casting to " + castDeviceName() + ".");
+    if (load) castLoad();
+    else setState(remote && remote.playerState === "PLAYING" ? "playing" : "idle");
+  }
+
+  function endCasting() {
+    casting = false;
+    body.classList.remove("is-casting");
+    setState("idle");
+    setStatus("");
+  }
+
+  // The big play button while casting: stop the device, or start it again.
+  function castToggle() {
+    if (remote && remote.playerState && remote.playerState !== "IDLE") { remoteCtl.stop(); setState("idle"); }
+    else castLoad();
+  }
 
   /* ================= mini player ================= */
 
