@@ -183,6 +183,7 @@
     setMediaSession(p, null);
     applyArt(null);
     addLocal(t);
+    if (remote) renderRecent(remote);
     lookupArt(t).then(function (info) {
       if (t !== lastTitle) return;
       applyArt(info);
@@ -359,7 +360,8 @@
 
   var renderedKey = "";
   function renderRecent(list) {
-    var key = list.map(function (x) { return x.t + x.title; }).join("|");
+    // lastTitle is part of the key so "Now playing" updates when the current song becomes known.
+    var key = lastTitle + "#" + list.map(function (x) { return x.t + x.title; }).join("|");
     if (key === renderedKey) return updateTimes();
     renderedKey = key;
     el.recent.innerHTML = "";
