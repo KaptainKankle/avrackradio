@@ -45,6 +45,10 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
 
 :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; border-radius: 6px; }
 
+/* No grey/blue flash on tap in mobile browsers; buttons have their own press animation. */
+a, button, input, [role="radio"] { -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }
+
 /* ---------- ambient backdrop ---------- */
 .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .ambient::after {
