@@ -248,7 +248,22 @@
     loadArt(t, p);
   }
 
+  // Troubleshooting: open the site with ?art and a label under the cover says where it came from.
+  var artLabel = null;
+  if (/[?&]art\b/.test(location.search)) {
+    artLabel = document.createElement("p");
+    artLabel.className = "art-source";
+    el.cover.parentNode.parentNode.appendChild(artLabel);
+  }
+  function artSourceText(info) {
+    if (!info || !info.art) return "Artwork: none found (logo)";
+    if (info.own) return "Artwork: your RadioBOSS file";
+    if (info.artistPhoto) return "Artwork: " + info.source + " (artist photo)";
+    return "Artwork: " + info.source + (info.source === "Deezer" ? " (album cover)" : "");
+  }
+
   function applyArt(info) {
+    if (artLabel) artLabel.textContent = artSourceText(info);
     if (info && info.art) {
       el.cover.src = info.art;
       el.cover.alt = "Album art";
