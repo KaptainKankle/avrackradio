@@ -34,6 +34,11 @@
   if (!P.streams[quality]) quality = qualityKeys[0];
   function stream() { return P.streams[quality]; }
 
+  // Apple devices play the HLS copy (AirPlay to TVs needs it). navigator.vendor is Apple's for
+  // Safari and for every browser on iPhone/iPad; Chrome/Edge/Firefox on a Mac report their own.
+  var useHls = /Apple/.test(navigator.vendor || "") && !!audio.canPlayType("application/vnd.apple.mpegurl");
+  function streamUrl() { var s = stream(); return useHls && s.hls ? s.hls : s.url; }
+
   /* ================= playback ================= */
 
   var wantPlaying = false, retried = false, connectTimer = null;
@@ -55,7 +60,7 @@
   }
 
   function start() {
-    var s = stream();
+    var s = { url: streamUrl() };
     wantPlaying = true;
     clearTimeout(connectTimer);
     if (blocked(s.url)) {
@@ -67,6 +72,7 @@
     startedAt = lastProgress = Date.now();
     // Always load fresh, so a resumed stream is live, not minutes behind.
     audio.src = withParam(s.url, "t", Date.now());
+    if (useHls) { resetAnchor(); readPlaylist(s.url); } // same playlist the player is loading now
     var p = audio.play();
     if (p && p.catch) p.catch(function (err) {
       if (err && err.name === "NotAllowedError") { stop(); setStatus("Press play to start."); }
@@ -251,11 +257,21 @@
   }
 
   // Troubleshooting: open the site with ?art and a label under the cover says where it came from.
-  var artLabel = null;
+  var artLabel = null, syncLabel = null, diagLabel = null;
   if (/[?&]art\b/.test(location.search)) {
     artLabel = document.createElement("p");
     artLabel.className = "art-source";
     el.cover.parentNode.parentNode.appendChild(artLabel);
+    syncLabel = document.createElement("p");
+    syncLabel.className = "art-source";
+    el.cover.parentNode.parentNode.appendChild(syncLabel);
+    diagLabel = document.createElement("p");
+    diagLabel.className = "art-source";
+    diagLabel.textContent = "AirPlay: " + (window.WebKitPlaybackTargetAvailabilityEvent ? "supported, waiting for devices" : "not supported here") +
+      " · " + (window.isSecureContext ? "secure page" : "NOT a secure page");
+    el.cover.parentNode.parentNode.appendChild(diagLabel);
+    window.addEventListener("error", function (e) { diagLabel.textContent += " · ERROR: " + e.message; });
+    window.addEventListener("unhandledrejection", function (e) { diagLabel.textContent += " · ERROR: " + (e.reason && e.reason.message || e.reason); });
   }
   function artSourceText(info) {
     if (!info || !info.art) return "Artwork: none found (logo)";
@@ -363,8 +379,75 @@
     return m ? m[1] : "";
   }
 
+  /* ---------- HLS: titles and covers follow what's being heard ---------- */
+
+  // Timing for browsers that don't report the chunks' times (Safari can't read ffmpeg's
+  // "-0700" offsets): when playback starts, the page reads the same playlist the player just
+  // loaded. Players join 3 chunks from the live end (the HLS rule), so that chunk's
+  // EXT-X-PROGRAM-DATE-TIME is the real time at the moment playback began, and currentTime
+  // counts on from there.
+  var hlsAnchor = null, joinStamp = null, joinCt = null;
+  function resetAnchor() { hlsAnchor = null; joinStamp = null; joinCt = null; }
+  function tryAnchor() { if (joinStamp !== null && joinCt !== null) hlsAnchor = { wall: joinStamp, ct: joinCt }; }
+  function readPlaylist(url) {
+    fetch(withParam(url, "a", Date.now()), { cache: "no-store" })
+      .then(function (r) { return r.text(); })
+      .then(function (txt) {
+        var stamps = [];
+        txt.split(/\r?\n/).forEach(function (line) {
+          var m = /^#EXT-X-PROGRAM-DATE-TIME:(.+)$/.exec(line.trim());
+          if (m) stamps.push(Date.parse(m[1].replace(/([+-]\d\d)(\d\d)$/, "$1:$2"))); // -0700 → -07:00
+        });
+        stamps = stamps.filter(function (x) { return !isNaN(x); });
+        if (stamps.length && streamUrl() === url && joinStamp === null) {
+          joinStamp = stamps[Math.max(0, stamps.length - 3)];
+          tryAnchor();
+        }
+      })
+      .catch(function () { /* stays live-titled */ });
+  }
+  // the first "playing" after a (re)start marks where in currentTime the join point is
+  audio.addEventListener("playing", function () {
+    if (useHls && joinCt === null) { joinCt = audio.currentTime; tryAnchor(); }
+  });
+
+  // Real time of the moment being played (ms), or null when not playing HLS.
+  // (No paused/readyState checks: during AirPlay the TV plays, and this page only mirrors it.)
+  function playheadWall() {
+    if (!useHls || !wantPlaying) return null;
+    try {
+      var d = audio.getStartDate && audio.getStartDate(); // from the chunks' time stamps, if readable
+      if (d && !isNaN(d.getTime()) && d.getTime() > 0) return d.getTime() + audio.currentTime * 1000;
+    } catch (e) { /* not supported */ }
+    if (hlsAnchor) return hlsAnchor.wall + (audio.currentTime - hlsAnchor.ct) * 1000;
+    return null;
+  }
+  // Synced mode: playing HLS and the history is loaded, so "now playing" comes from the history.
+  function syncedWall() { var w = playheadWall(); return w !== null && remote && remote.length ? w : null; }
+  // The music PC notices a song change on its next check (every 2 s, so ~1 s late on average);
+  // count each song as starting 1 s before its recorded time.
+  var EARLY_MS = 1000;
+  function heard(entry, wall) { return entry.t * 1000 - EARLY_MS <= wall; }
+  function entryAt(wall) {
+    for (var i = 0; i < remote.length; i++) if (heard(remote[i], wall)) return remote[i];
+    return null;
+  }
+  setInterval(function () {
+    if (syncLabel) {
+      var pw = playheadWall();
+      syncLabel.textContent = !useHls ? "Stream: live (not HLS)"
+        : pw === null ? "Stream: HLS (timing not known yet)"
+        : "Stream: HLS, hearing " + Math.round((Date.now() - pw) / 1000) + " s behind live";
+    }
+    var w = syncedWall();
+    if (w === null) return;
+    var e = entryAt(w);
+    if (e) showNow(e.title);
+    renderRecent(remote); // re-filters to what's been heard; does nothing if unchanged
+  }, 1000);
+
   function refreshMeta() {
-    fetchTitle(showNow);
+    if (syncedWall() === null) fetchTitle(showNow); // live title, unless following the history
     if (cfg.historyUrl) loadHistory();
   }
 
@@ -488,7 +571,13 @@
   // seconds after a song change, so ask a few times until it names this song.
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function stationArt(t) {
-    if (!cfg.artwork || !cfg.coverUrl || blocked(cfg.coverUrl)) return Promise.resolve(null);
+    if (!cfg.artwork) return Promise.resolve(null);
+    // Following HLS (behind live): the history knows this song's own cover, if it has one.
+    if (syncedWall() !== null) {
+      var e = historyEntry(t);
+      if (e) return Promise.resolve(e.v ? { art: ownCoverUrl(e.v), thumb: ownCoverUrl(e.v), url: "", source: "", own: true } : null);
+    }
+    if (!cfg.coverUrl || blocked(cfg.coverUrl)) return Promise.resolve(null);
     var tries = 0;
     function attempt() {
       return fetch(withParam(cfg.coverUrl, "n", Date.now()), { cache: "no-store" })
@@ -536,15 +625,31 @@
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (list) {
         if (!Array.isArray(list)) throw new Error("not a list");
-        remote = list.filter(function (x) { return x && x.title; }).slice(0, max);
+        // Keep a few more than shown: while following HLS, the newest ones may not be heard yet.
+        remote = list.filter(function (x) { return x && typeof x.title === "string" && x.title && +x.t > 0; }).slice(0, max + 5);
         el.recentNote.textContent = "The latest songs on " + cfg.stationName + ".";
         renderRecent(remote);
+        // Following HLS: if this song's own cover was recorded after we looked, show it now.
+        var e = syncedWall() !== null && historyEntry(lastTitle);
+        if (e && e.v && el.cover.src !== ownCoverUrl(e.v)) loadArt(lastTitle, parseTitle(lastTitle));
       })
       .catch(function () { if (remote === null) renderRecent(local); });
   }
 
+  // A song's own RadioBOSS cover, saved on the music PC as covers/<v>.jpg (v from history.json).
+  function ownCoverUrl(v) { return v && cfg.historyUrl ? new URL("covers/" + v + ".jpg", cfg.historyUrl).href : ""; }
+  function historyEntry(t) {
+    if (!remote) return null;
+    for (var i = 0; i < remote.length; i++) if (remote[i].title === t) return remote[i];
+    return null;
+  }
+
   var renderedKey = "";
   function renderRecent(list) {
+    // While following HLS, hide songs that start after the moment being played.
+    var w = syncedWall();
+    if (w !== null) list = list.filter(function (x) { return heard(x, w); });
+    list = list.slice(0, max);
     // lastTitle is part of the key so "Now playing" updates when the current song becomes known.
     var key = lastTitle + "#" + list.map(function (x) { return x.t + x.title; }).join("|");
     if (key === renderedKey) return updateTimes();
@@ -564,7 +669,8 @@
       var when = document.createElement("span"); when.className = "when"; when.dataset.t = item.t; when.dataset.now = li.className === "now" ? "1" : "";
       li.appendChild(img); li.appendChild(meta); li.appendChild(when);
       el.recent.appendChild(li);
-      lookupArt(item.title).then(function (info) { if (info) img.src = info.thumb; });
+      if (item.v) img.src = ownCoverUrl(item.v); // the song's own artwork
+      else lookupArt(item.title).then(function (info) { if (info) img.src = info.thumb; });
     });
     updateTimes();
   }
@@ -667,11 +773,14 @@
   if (window.WebKitPlaybackTargetAvailabilityEvent && audio.webkitShowPlaybackTargetPicker) {
     audio.setAttribute("x-webkit-airplay", "allow");
     audio.addEventListener("webkitplaybacktargetavailabilitychanged", function (e) {
-      airplayBtn.hidden = e.availability !== "available";
+      // While already on AirPlay, Safari can report "not available"; keep the button for switching back.
+      airplayBtn.hidden = e.availability !== "available" && !audio.webkitCurrentPlaybackTargetIsWireless;
+      if (diagLabel) diagLabel.textContent = diagLabel.textContent.replace(/^AirPlay: [^·]*/, "AirPlay: " + (e.availability === "available" ? "devices found " : "no devices found "));
     });
     audio.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", function () {
       var on = audio.webkitCurrentPlaybackTargetIsWireless;
       airplayBtn.classList.toggle("on", on);
+      if (on) airplayBtn.hidden = false;
       setStatus(on ? "Playing on AirPlay." : "");
     });
     airplayBtn.addEventListener("click", function () {

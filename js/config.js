@@ -20,11 +20,16 @@ window.AVRACK_CONFIG = {
 
   // The web player (Icecast), over https through Caddy on the music PC.
   // Caddy only passes /high, /mobile, /status-json.xsl and /history.json.
+  // hls: the same streams as HLS (made by ffmpeg on the music PC), used on Apple devices so
+  // AirPlay works with TVs. HLS runs ~15 s behind live; the player then takes titles and
+  // covers from the history at the moment being played, so they match what's heard.
   player: {
     statusUrl: "https://stream.avrackradio.com/status-json.xsl",
     streams: {
-      high:   { url: "https://stream.avrackradio.com/high",   bitrate: "256 kbps", codec: "AAC",  label: "HQ" },
-      mobile: { url: "https://stream.avrackradio.com/mobile", bitrate: "64 kbps",  codec: "AAC+", label: "Data saver" }
+      high:   { url: "https://stream.avrackradio.com/high",   hls: "https://stream.avrackradio.com/hls/high.m3u8",
+                bitrate: "256 kbps", codec: "AAC",  label: "HQ" },
+      mobile: { url: "https://stream.avrackradio.com/mobile", hls: "https://stream.avrackradio.com/hls/mobile.m3u8",
+                bitrate: "64 kbps",  codec: "AAC+", label: "Data saver" }
     }
   },
 
