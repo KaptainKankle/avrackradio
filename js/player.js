@@ -196,6 +196,9 @@
   function loadArt(t, p) {
     artTriedAt = Date.now();
     lookupArt(t).then(function (info) {
+      if (!info) return info;
+      return preload(info.art).then(function (ok) { return ok ? info : null; });
+    }).then(function (info) {
       if (t !== lastTitle) return;
       applyArt(info);
       setMediaSession(p, info);
@@ -227,7 +230,7 @@
     el.apple.hidden = true;
     el.links.hidden = false;
     setMediaSession(p, null);
-    applyArt(null);
+    // Keep the previous cover on screen until the new one has loaded (see loadArt).
     addLocal(t);
     if (remote) renderRecent(remote);
     loadArt(t, p);
@@ -400,17 +403,47 @@
       });
   }
 
-  // iTunes first; if it fails or finds nothing, Deezer.
+  // Covers found before, remembered in this browser (the station repeats songs, so
+  // a repeat shows its cover instantly). Capped so it can't grow without limit.
+  var ART_KEY = "avrack.art.v1", ART_MAX = 400;
+  var artMemory = (function () { try { return JSON.parse(localStorage.getItem(ART_KEY)) || {}; } catch (e) { return {}; } })();
+  function rememberArt(t, info) {
+    artMemory[t] = { art: info.art, thumb: info.thumb, url: info.url, source: info.source, at: Date.now() };
+    var keys = Object.keys(artMemory);
+    if (keys.length > ART_MAX) {
+      keys.sort(function (a, b) { return artMemory[a].at - artMemory[b].at; })
+        .slice(0, keys.length - ART_MAX).forEach(function (k) { delete artMemory[k]; });
+    }
+    try { localStorage.setItem(ART_KEY, JSON.stringify(artMemory)); } catch (e) { /* storage full or blocked */ }
+  }
+
+  // Apple and Deezer are asked at the same time; Apple's cover wins when it has one,
+  // otherwise Deezer's answer is already on its way. A repeat song needs no lookup at all.
   function lookupArt(t) {
     if (!cfg.artwork) return Promise.resolve(null);
     if (artCache[t]) return artCache[t];
+    if (artMemory[t]) return (artCache[t] = Promise.resolve(artMemory[t]));
     var p = parseTitle(t);
     var term = (p.artist + " " + cleanTitle(p.title)).trim();
-    function fallback() { return deezerArt(p, term).catch(function () { return null; }); }
-    artCache[t] = itunesArt(p, term)
-      .then(function (info) { return info || fallback(); }, fallback)
-      .then(function (info) { if (!info) delete artCache[t]; return info; });
+    var apple = itunesArt(p, term).catch(function () { return null; });
+    var deezer = deezerArt(p, term).catch(function () { return null; });
+    artCache[t] = apple
+      .then(function (info) { return info || deezer; })
+      .then(function (info) {
+        if (info) rememberArt(t, info); else delete artCache[t];
+        return info;
+      });
     return artCache[t];
+  }
+
+  // Resolve once the image has actually downloaded, so the cover never appears half-drawn.
+  function preload(url) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () { resolve(true); };
+      img.onerror = function () { resolve(false); };
+      img.src = url;
+    });
   }
 
   /* ================= recently played ================= */
