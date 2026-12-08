@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>AvRack Radio — A to Z in music genre</title>
-  <meta name="description" content="AvRack Radio: internet radio from A to Z in music genre. Rock, pop, alternative and more, streaming 24/7. Listen live in your browser or your own player.">
+  <title>AvRack Radio — A to Z In Music Genre</title>
+  <meta name="description" content="AvRack Radio: internet radio from A to Z In Music Genre. Rock, pop, alternative and more, streaming 24/7. Listen live in your browser or your own player.">
   <meta name="theme-color" content="#0b0b10">
   <meta property="og:title" content="AvRack Radio">
-  <meta property="og:description" content="Internet radio from A to Z in music genre. Listen live, 24/7.">
+  <meta property="og:description" content="Internet radio from A to Z In Music Genre. Listen live, 24/7.">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <!-- Home Screen app (iPhone/iPad: Share → Add to Home Screen; Android: menu → Install app) -->
@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=32">
+  <link rel="stylesheet" href="css/style.css?v=33">
 </head>
 <body>
   <a class="skip" href="#listen">Skip to player</a>
@@ -59,8 +59,9 @@
 
         <div class="hero-info" id="player">
           <div class="live-row">
-            <span class="live" data-badge><span class="dot"></span><span data-badge-text>Live</span></span>
-            <span class="tagline" data-tagline>A to Z in music genre</span>
+            <!-- Tapping "Live" starts playback too (people may expect it to); "On air" while playing -->
+            <button class="live" type="button" data-badge aria-label="Play live"><span class="dot"></span><span data-badge-text>Live</span></button>
+            <span class="tagline" data-tagline>A to Z In Music Genre</span>
           </div>
           <p class="np-label">Now playing</p>
           <h1 class="np-title" data-np-title>AvRack Radio</h1>
@@ -179,7 +180,7 @@
   <audio data-audio preload="none"></audio>
 
   <!-- Bump ?v= when these files change, so browsers don't mix old and new versions. -->
-  <script src="js/config.js?v=32"></script>
-  <script src="js/player.js?v=32"></script>
+  <script src="js/config.js?v=33"></script>
+  <script src="js/player.js?v=33"></script>
 </body>
 </html>

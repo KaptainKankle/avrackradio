@@ -15,7 +15,7 @@
  */
 window.AVRACK_CONFIG = {
   stationName: "AvRack Radio",
-  tagline: "A to Z in music genre",
+  tagline: "A to Z In Music Genre",
   genres: ["Rock", "Pop", "Alternative", "Mixed"],
 
   // The web player (Icecast), over https through Caddy on the music PC.

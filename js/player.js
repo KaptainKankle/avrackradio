@@ -63,6 +63,8 @@
     body.classList.toggle("is-playing", state === "playing");
     body.classList.toggle("is-loading", state === "loading");
     el.badgeText.textContent = state === "playing" ? "On air" : state === "loading" ? "Connecting" : "Live";
+    var b = document.querySelector("[data-badge]");
+    if (b) b.setAttribute("aria-label", state === "idle" ? "Play live" : el.badgeText.textContent);
     playBtns.forEach(function (b) { b.setAttribute("aria-label", state === "idle" ? "Play" : "Stop"); });
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = state === "playing" ? "playing" : "paused";
   }
@@ -144,6 +146,12 @@
     else { retried = false; setStatus(""); start(); }
   }
   playBtns.forEach(function (b) { b.addEventListener("click", toggle); });
+
+  // The "Live" badge starts playback too; once playing ("On air") it's just a label.
+  var badge = $("[data-badge]");
+  badge.addEventListener("click", function () {
+    if (!body.classList.contains("is-playing") && !body.classList.contains("is-loading")) toggle();
+  });
 
   document.addEventListener("keydown", function (e) {
     if (e.code !== "Space" || e.target.closest("input, button, a, textarea, select")) return;

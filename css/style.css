@@ -116,6 +116,11 @@ nav a:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
   background: rgba(255, 61, 110, .14); color: #ff7a98;
 }
 .live .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+button.live { border: 0; font-family: var(--font); cursor: pointer; transition: background .2s, transform .15s; }
+button.live:hover { background: rgba(255, 61, 110, .24); }
+button.live:active { transform: scale(.96); }
+.is-playing button.live, .is-loading button.live { cursor: default; transform: none; }
+.is-playing button.live:hover { background: rgba(56, 217, 150, .14); }
 .is-playing .live { background: rgba(56, 217, 150, .14); color: var(--ok); }
 .is-playing .live .dot { animation: pulse 1.6s ease-out infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 8px transparent; } }

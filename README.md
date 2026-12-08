@@ -1,6 +1,6 @@
 # AvRack Radio
 
-Website and web player for AvRack Radio: A to Z in music genre.
+Website and web player for AvRack Radio: A to Z In Music Genre.
 
 Plain HTML, CSS and JavaScript with no build step and no dependencies, so it runs on GitHub Pages as is.
 
