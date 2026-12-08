@@ -28,20 +28,14 @@ window.AVRACK_CONFIG = {
     }
   },
 
-  // Direct links for VLC, Winamp, phones, cars. http is fine for these.
+  // Direct links for VLC, Winamp, phones, cars.
+  // SHOUTcast (:8000/;, :8010/;) keeps running for listeners with old bookmarks but isn't listed.
   directLinks: [
     {
       label: "Icecast",
       streams: [
         { name: "High quality", url: "http://stream.avrackradio.com:15850/high",   bitrate: "256 kbps", codec: "AAC" },
         { name: "Mobile",       url: "http://stream.avrackradio.com:15850/mobile", bitrate: "64 kbps",  codec: "AAC+" }
-      ]
-    },
-    {
-      label: "SHOUTcast",
-      streams: [
-        { name: "High quality", url: "http://stream.avrackradio.com:8000/;", bitrate: "256 kbps", codec: "AAC" },
-        { name: "Mobile",       url: "http://stream.avrackradio.com:8010/;", bitrate: "64 kbps",  codec: "AAC+" }
       ]
     }
   ],
