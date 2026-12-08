@@ -444,9 +444,9 @@
     if (syncLabel) {
       var pw = playheadWall();
       var which = useHls ? (streamUrl().match(/[^\/]+\.m3u8$/) || [""])[0] : "";
-      syncLabel.textContent = !useHls ? "Stream: live (not HLS)"
+      syncLabel.textContent = "Site v" + BUILD + " · " + (!useHls ? "Stream: live (not HLS)"
         : pw === null ? "Stream: HLS " + which + " (timing not known yet)"
-        : "Stream: HLS " + which + ", hearing " + Math.round((Date.now() - pw) / 1000) + " s behind live";
+        : "Stream: HLS " + which + ", hearing " + Math.round((Date.now() - pw) / 1000) + " s behind live");
     }
     var w = syncedWall();
     if (w === null) return;
@@ -918,6 +918,53 @@
       el.mini.classList.toggle("show", !entries[0].isIntersecting);
     }, { rootMargin: "-80px 0px 0px 0px" }).observe($("#listen"));
   }
+
+  /* ================= update check ================= */
+  // Home Screen apps (and tabs left open) can keep running an old version for days, because
+  // iOS resumes them instead of reloading. Compare this page's version (the ?v= on its own
+  // script tag) with version.json; when a newer one is published, reload quietly if nothing is
+  // playing, otherwise offer a tap-to-refresh note (never interrupts the music by itself).
+  // Publishing: bump ?v= in index.html AND "v" in version.json together.
+  var BUILD = +(((document.currentScript && document.currentScript.src) || "").match(/[?&]v=(\d+)/) || [0, 0])[1];
+  var updateNote = null, pendingVersion = 0;
+
+  function reloadInto(v) {
+    try { sessionStorage.setItem("avrack.reloadedFor", String(v)); } catch (e) { /* ignore */ }
+    // A new address, so neither the browser nor GitHub's cache hands back the old page.
+    var params = new URLSearchParams(location.search);
+    params.set("u", v);
+    location.replace(location.pathname + "?" + params.toString() + location.hash);
+  }
+
+  function offerUpdate(v) {
+    if (!updateNote) {
+      updateNote = document.createElement("button");
+      updateNote.type = "button";
+      updateNote.className = "update-note";
+      updateNote.textContent = "Update available · tap to refresh";
+      updateNote.addEventListener("click", function () { reloadInto(pendingVersion); });
+      document.body.appendChild(updateNote);
+    }
+    pendingVersion = v;
+  }
+
+  function checkForUpdate() {
+    if (!BUILD || !window.fetch) return;
+    fetch("version.json?n=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var v = j && +j.v;
+        if (!v || v <= BUILD) return;
+        var tried = null;
+        try { tried = sessionStorage.getItem("avrack.reloadedFor"); } catch (e) { /* ignore */ }
+        if (!wantPlaying && !casting && tried !== String(v)) reloadInto(v); // quiet, nothing playing
+        else offerUpdate(v);                                              // playing, or already tried once
+      })
+      .catch(function () { /* offline: try again later */ });
+  }
+  setTimeout(checkForUpdate, 5000);
+  setInterval(checkForUpdate, 10 * 60 * 1000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) checkForUpdate(); });
 
   /* ================= init ================= */
 

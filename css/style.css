@@ -271,6 +271,16 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .mini-text strong, .mini-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-text span { color: var(--muted); font-size: .88rem; }
 
+/* "Update available" note (see the update check in player.js) */
+.update-note {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 40;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+  padding: 9px 16px; font: 600 .85rem var(--font); color: var(--text);
+  background: rgba(29, 29, 39, .95); box-shadow: var(--shadow);
+  animation: fade .4s ease;
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 860px) {
   .hero-grid { grid-template-columns: 1fr; }
