@@ -37,6 +37,9 @@
   /* ================= playback ================= */
 
   var wantPlaying = false, retried = false, connectTimer = null;
+  var startedAt = 0;            // when start() last ran, to ignore pause events caused by our own reload
+  var pausedBySystem = false;   // the device paused us (iOS does this in background tabs, calls, etc.)
+  var lastTime = 0, lastProgress = 0;
 
   function setStatus(text, kind) {
     el.status.textContent = text || "";
@@ -60,6 +63,8 @@
       return;
     }
     setState("loading");
+    pausedBySystem = false;
+    startedAt = lastProgress = Date.now();
     // Always load fresh, so a resumed stream is live, not minutes behind.
     audio.src = withParam(s.url, "t", Date.now());
     var p = audio.play();
@@ -98,6 +103,26 @@
   audio.addEventListener("waiting", function () { if (wantPlaying) setState("loading"); });
   audio.addEventListener("error", function () { if (audio.getAttribute("src")) onError(); });
   audio.addEventListener("ended", function () { if (wantPlaying) onError(); }); // server dropped us
+  audio.addEventListener("timeupdate", function () {
+    if (audio.currentTime !== lastTime) { lastTime = audio.currentTime; lastProgress = Date.now(); }
+  });
+
+  // The device paused us, not the listener (iOS pauses audio in background tabs, on calls, etc.).
+  // Show it honestly, and resume when the page is back if the browser allows it.
+  audio.addEventListener("pause", function () {
+    if (!wantPlaying || Date.now() - startedAt < 1500) return;
+    wantPlaying = false;
+    pausedBySystem = true;
+    clearTimeout(connectTimer);
+    setState("idle");
+    setStatus("Paused by your device. Press play to resume.");
+  });
+
+  // Stall watchdog: playing but no progress for 15 s (weak signal, woke from sleep) → reconnect.
+  setInterval(function () {
+    if (!wantPlaying || audio.paused || document.hidden) return;
+    if (Date.now() - lastProgress > 15000) { retried = false; setStatus("Reconnecting…", "warn"); start(); }
+  }, 5000);
 
   function toggle() {
     if (wantPlaying) { stop(); setStatus(""); }
@@ -167,9 +192,29 @@
     return i > 0 ? { artist: t.slice(0, i).trim(), title: t.slice(i + 3).trim() } : { artist: "", title: t.trim() };
   }
 
+  var artTriedAt = 0;
+  function loadArt(t, p) {
+    artTriedAt = Date.now();
+    lookupArt(t).then(function (info) {
+      if (t !== lastTitle) return;
+      applyArt(info);
+      setMediaSession(p, info);
+      if (info && info.url) {
+        el.apple.href = info.url;
+        el.apple.textContent = "Find on " + info.source;
+        el.apple.hidden = false;
+      }
+    });
+  }
+
   function showNow(t) {
     t = (t || "").trim();
-    if (!t || t === lastTitle) return;
+    if (!t) return;
+    if (t === lastTitle) {
+      // Same song, but no cover yet (e.g. the lookup failed while the device was asleep): try again.
+      if (el.cover.hidden && Date.now() - artTriedAt > 30000) loadArt(t, parseTitle(t));
+      return;
+    }
     lastTitle = t;
     var p = parseTitle(t);
     el.title.textContent = p.title;
@@ -185,16 +230,7 @@
     applyArt(null);
     addLocal(t);
     if (remote) renderRecent(remote);
-    lookupArt(t).then(function (info) {
-      if (t !== lastTitle) return;
-      applyArt(info);
-      setMediaSession(p, info);
-      if (info && info.url) {
-        el.apple.href = info.url;
-        el.apple.textContent = "Find on " + info.source;
-        el.apple.hidden = false;
-      }
-    });
+    loadArt(t, p);
   }
 
   function applyArt(info) {
@@ -305,7 +341,14 @@
     if (document.hidden && !wantPlaying) return;
     metaTimer = setInterval(refreshMeta, (cfg.nowPlayingInterval || 15) * 1000);
   }
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshMeta(); scheduleMeta(); });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) {
+      lastProgress = Date.now(); // progress events are throttled while hidden; don't mistake that for a stall
+      refreshMeta();
+      if (pausedBySystem) { retried = false; setStatus(""); start(); } // if not allowed, start() asks for a tap
+    }
+    scheduleMeta();
+  });
 
   /* ================= album art ================= */
 
