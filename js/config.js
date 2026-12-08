@@ -66,7 +66,7 @@ window.AVRACK_CONFIG = {
 
   // Contact and socials. Leave a field empty ("") to hide it.
   contact: {
-    email: ""
+    email: "avrackradio@live.com"
   },
   socials: {
     facebook:  "",
