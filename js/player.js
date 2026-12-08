@@ -656,24 +656,14 @@
 
   var casting = false;              // a Chromecast session is active
   var castCtx = null, remote = null, remoteCtl = null;
-  var castBtn = $("[data-cast]"), airplayBtn = $("[data-airplay]");
+  var castBtn = $("[data-cast]");
 
-  // AirPlay (Safari and other WebKit browsers on Apple devices): Apple's own picker.
-  if (window.WebKitPlaybackTargetAvailabilityEvent && audio.webkitShowPlaybackTargetPicker) {
-    audio.setAttribute("x-webkit-airplay", "allow");
-    audio.addEventListener("webkitplaybacktargetavailabilitychanged", function (e) {
-      airplayBtn.hidden = e.availability !== "available";
-    });
-    audio.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", function () {
-      var on = audio.webkitCurrentPlaybackTargetIsWireless;
-      airplayBtn.classList.toggle("on", on);
-      setStatus(on ? "Playing on AirPlay." : "");
-    });
-    airplayBtn.addEventListener("click", function () {
-      if (!wantPlaying) { retried = false; start(); } // the picker needs something to send
-      audio.webkitShowPlaybackTargetPicker();
-    });
-  }
+  // AirPlay: by default Safari hands the stream's URL to the AirPlay device, which then fetches
+  // it itself, and many third-party AirPlay receivers can't play a live AAC stream that way
+  // (they download, never start, and retry every ~20 s). "deny" keeps playback on the
+  // iPhone/iPad, which then sends the decoded audio over AirPlay like a music app does. AirPlay
+  // is started from Control Center (Now Playing → AirPlay), so the page shows no AirPlay button.
+  audio.setAttribute("x-webkit-airplay", "deny");
 
   // Chromecast (Chrome on Android, Windows, Mac). Google's Cast library is loaded only in
   // Chrome, never on iPhone/iPad (Chrome there can't cast from web pages).
