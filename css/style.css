@@ -283,6 +283,13 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
   .footer-inner { flex-direction: column; align-items: center; }
   input[type="range"] { width: 100px; }
 }
+/* Opened from the Home Screen: no browser bars, so keep clear of the notch/status bar. */
+@media (display-mode: standalone) {
+  .site-header { height: calc(var(--header-h) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+  html { scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top) + 12px); }
+  body { overscroll-behavior-y: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }

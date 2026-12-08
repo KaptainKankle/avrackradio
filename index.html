@@ -10,10 +10,17 @@
   <meta property="og:description" content="Internet radio from A to Z in music genre. Listen live, 24/7.">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <!-- Home Screen app (iPhone/iPad: Share → Add to Home Screen; Android: menu → Install app) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="AvRack">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=13">
+  <link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
   <a class="skip" href="#listen">Skip to player</a>
@@ -162,7 +169,7 @@
   <audio data-audio preload="none"></audio>
 
   <!-- Bump ?v= when these files change, so browsers don't mix old and new versions. -->
-  <script src="js/config.js?v=13"></script>
-  <script src="js/player.js?v=13"></script>
+  <script src="js/config.js?v=14"></script>
+  <script src="js/player.js?v=14"></script>
 </body>
 </html>
