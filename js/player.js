@@ -912,10 +912,17 @@
     setStatus("");
   }
 
-  // The big play button while casting: stop the device, or start it again.
+  // The big play button while casting: stop the device, or start it again. Decided from what the
+  // button shows (playing / connecting), not from the device's reported state, which can lag or
+  // never arrive, so Stop always stops.
   function castToggle() {
-    if (remote && remote.playerState && remote.playerState !== "IDLE") { remoteCtl.stop(); setState("idle"); }
-    else castLoad();
+    var active = body.classList.contains("is-playing") || body.classList.contains("is-loading");
+    if (active) {
+      try { remoteCtl.stop(); } catch (e) { /* fall through */ }
+      var s = castCtx && castCtx.getCurrentSession(), ms = s && s.getMediaSession && s.getMediaSession();
+      if (ms) { try { ms.stop(new chrome.cast.media.StopRequest(), function () {}, function () {}); } catch (e) { /* ignore */ } }
+      setState("idle");
+    } else castLoad();
   }
 
   /* ================= mini player ================= */

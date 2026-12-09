@@ -60,6 +60,12 @@
     .idle p { font: 500 1.6vw/1.3 "Inter", sans-serif; color: var(--muted); }
     body.waiting .screen { display: none; }
     body.waiting .idle { display: flex; }
+
+    /* TEMPORARY debug panel (2026-12-08): shows what the receiver is doing, for testing */
+    .debug { position: fixed; left: 1.2vw; bottom: 1.2vh; max-width: 46vw; padding: .8vh .8vw; border-radius: .6vw;
+      background: rgba(0, 0, 0, .72); color: #9fe8c4; font: 500 1.05vw/1.35 ui-monospace, Menlo, Consolas, monospace; z-index: 9; }
+    .debug div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .debug .err { color: #ff8a8a; }
   </style>
 </head>
 <body class="waiting">
@@ -83,6 +89,7 @@
   </div>
 
   <audio id="media"></audio>
+  <div class="debug" id="debug"></div>
 
   <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
   <script>
@@ -93,6 +100,19 @@
     var LOGO = new URL("../assets/icons/icon-512.png", location.href).href;
     var preview = /[?&]preview\b/.test(location.search);
     var $ = function (id) { return document.getElementById(id); };
+
+    // TEMPORARY debug panel: last 12 events, newest at the bottom
+    var dbgLines = [];
+    function dbg(msg, isErr) {
+      var d = new Date(), ts = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2);
+      dbgLines.push({ t: ts + " " + msg, e: !!isErr });
+      if (dbgLines.length > 12) dbgLines.shift();
+      var box = $("debug"); if (!box) return;
+      box.innerHTML = "";
+      dbgLines.forEach(function (l) { var div = document.createElement("div"); div.textContent = l.t; if (l.e) div.className = "err"; box.appendChild(div); });
+    }
+    window.addEventListener("error", function (e) { dbg("JS error: " + e.message, true); });
+    dbg("receiver loaded, v37+debug, " + (navigator.userAgent.match(/CrKey\/[\d.]+|Android [\d.]+/) || ["?"])[0]);
 
     /* ---------- screen ---------- */
 
@@ -221,16 +241,27 @@
         if (req.media) {
           req.media.streamType = cast.framework.messages.StreamType.LIVE;
           if (!req.media.contentType) req.media.contentType = "audio/aac";
+          dbg("LOAD " + (req.media.contentId || req.media.contentUrl || "?") + " [" + req.media.contentType + "]");
         }
+        showNowPlaying();   // switch screens right away; don't wait for a load-complete event
         return req;
       });
-      pm.addEventListener(E.PLAYER_LOAD_COMPLETE, function () {
-        document.body.classList.remove("waiting");
-        current = ""; refresh();
+      function showNowPlaying() { if (document.body.classList.contains("waiting")) { document.body.classList.remove("waiting"); current = ""; refresh(); } }
+      pm.addEventListener(E.PLAYER_LOAD_COMPLETE, function () { dbg("load complete"); showNowPlaying(); });
+      pm.addEventListener(E.PLAYING, function () { dbg("PLAYING"); setPlaying(true); showNowPlaying(); });
+      pm.addEventListener(E.BUFFERING, function (e) { dbg("buffering " + (e && e.isBuffering)); });
+      pm.addEventListener(E.PAUSE, function () { dbg("pause"); setPlaying(false); });
+      pm.addEventListener([E.ENDED, E.ABORT], function (e) { dbg(e.type); setPlaying(false); });
+      pm.addEventListener(E.ERROR, function (e) {
+        dbg("ERROR " + (e.detailedErrorCode || "") + " " + ((e.error && (e.error.reason || e.error.message)) || e.reason || ""), true);
+        setPlaying(false);
       });
-      pm.addEventListener(E.PLAYING, function () { setPlaying(true); });
-      pm.addEventListener([E.PAUSE, E.ENDED, E.ABORT, E.ERROR], function () { setPlaying(false); });
-      pm.addEventListener(E.MEDIA_FINISHED, function () { setPlaying(false); document.body.classList.add("waiting"); });
+      pm.addEventListener(E.MEDIA_FINISHED, function () { dbg("media finished"); setPlaying(false); document.body.classList.add("waiting"); });
+      pm.addEventListener(E.REQUEST_STOP, function () { dbg("STOP requested by sender"); });
+      context.addEventListener(cast.framework.system.EventType.SENDER_CONNECTED, function () { dbg("sender connected"); });
+      context.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, function () { dbg("sender disconnected"); });
+      context.addEventListener(cast.framework.system.EventType.READY, function () { dbg("cast framework ready"); });
+      $("media").addEventListener("error", function () { var er = $("media").error; dbg("audio element error " + (er ? er.code + " " + (er.message || "") : ""), true); });
 
       var opts = new cast.framework.CastReceiverOptions();
       opts.supportedCommands = cast.framework.messages.Command.ALL_BASIC_MEDIA;
