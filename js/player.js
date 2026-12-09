@@ -106,10 +106,6 @@
   function onError() {
     if (!wantPlaying) return;
     clearTimeout(connectTimer);
-    // The card stream failing while NOT AirPlaying (e.g. menu still open): fall back to the normal one.
-    if (airplayTv && !audio.webkitCurrentPlaybackTargetIsWireless) {
-      airplayTv = false; retried = false; setStatus(""); start(); return;
-    }
     if (!retried) { retried = true; setStatus("Reconnecting…", "warn"); start(); return; }
     fail("Couldn’t reach the stream. It may be down for a moment; try again shortly.");
   }
@@ -147,6 +143,7 @@
 
   function toggle() {
     if (casting) { castToggle(); return; }
+    if (tvMode) { leaveTvMode(false); return; }   // TEST ?apcard: Stop while the card player is in use
     if (wantPlaying) { stop(); setStatus(""); }
     else { retried = false; setStatus(""); start(); }
   }
@@ -435,7 +432,7 @@
   // Real time of the moment being played (ms), or null when not playing HLS.
   // (No paused/readyState checks: during AirPlay the TV plays, and this page only mirrors it.)
   function playheadWall() {
-    if (!useHls || !wantPlaying) return null;
+    if (!useHls || !wantPlaying || tvMode) return null;   // card player in use: titles follow live
     try {
       var d = audio.getStartDate && audio.getStartDate(); // from the chunks' time stamps, if readable
       if (d && !isNaN(d.getTime()) && d.getTime() > 0) return d.getTime() + audio.currentTime * 1000;
@@ -823,21 +820,61 @@
       }
     });
     airplayBtn.addEventListener("click", function () {
-      var wireless = audio.webkitCurrentPlaybackTargetIsWireless;
-      if (apcardTest && useHls && !wireless) {
-        // Switch to the stream with the "Now Playing" card while still playing here, THEN open
-        // the AirPlay menu, so a TV gets the card stream from the start (nothing swaps mid-AirPlay).
-        airplayTv = true; retried = false; start();
-        // Menu cancelled, or an audio-only receiver that stays "not wireless"? Back to normal after 30 s.
-        clearTimeout(airplayTimer);
-        airplayTimer = setTimeout(function () {
-          if (!audio.webkitCurrentPlaybackTargetIsWireless && airplayTv) {
-            airplayTv = false;
-            if (wantPlaying) { retried = false; start(); }
-          }
-        }, 30000);
-      } else if (!wantPlaying) { retried = false; start(); } // the picker needs something to send
+      if (apcardTest && useHls && tvVideo && tvVideo.webkitShowPlaybackTargetPicker) {
+        if (!tvMode && !audio.webkitCurrentPlaybackTargetIsWireless) enterTvMode();
+        if (tvMode) { tvVideo.webkitShowPlaybackTargetPicker(); return; }
+      }
+      if (!wantPlaying) { retried = false; start(); } // the picker needs something to send
       audio.webkitShowPlaybackTargetPicker();
+    });
+  }
+
+  /* ---------- TEST (?apcard): AirPlay to TVs with the "Now Playing" card ----------
+     The AirPlay button hands playback to a hidden <video> playing hls/tv.m3u8 (audio plus the
+     card picture) and opens the AirPlay menu for THAT element, so a TV gets the card stream from
+     the start. Nothing swaps during AirPlay. Back to the normal <audio> player when AirPlay has
+     been off for 6 s, when the menu was cancelled (30 s), or if the card stream fails. */
+  var tvVideo = $("[data-tv]"), tvMode = false, tvTimer = null, tvStarted = 0;
+  function tvUrl() { var s = stream(); return withParam(s.hls.replace(/[^\/]+\.m3u8$/, "tv.m3u8"), "t", Date.now()); }
+
+  function enterTvMode() {
+    tvMode = true; tvStarted = Date.now();
+    // Stop the normal player without it looking like "the device paused us".
+    startedAt = Date.now(); clearTimeout(connectTimer);
+    audio.pause(); audio.removeAttribute("src"); audio.load();
+    wantPlaying = true;
+    setState("loading");
+    tvVideo.src = tvUrl();
+    var p = tvVideo.play();
+    if (p && p.catch) p.catch(function () { /* errors handled by the "error" event */ });
+    // Menu cancelled (never went wireless)? Back to the normal player after 30 s.
+    clearTimeout(tvTimer);
+    tvTimer = setTimeout(function () { if (tvMode && !tvVideo.webkitCurrentPlaybackTargetIsWireless) leaveTvMode(true); }, 30000);
+  }
+
+  function leaveTvMode(resume) {
+    if (!tvMode) return;
+    tvMode = false; clearTimeout(tvTimer);
+    tvVideo.pause(); tvVideo.removeAttribute("src"); tvVideo.load();
+    airplayBtn.classList.remove("on");
+    if (resume) { retried = false; setStatus(""); start(); }   // normal player, normal stream
+    else { wantPlaying = false; setState("idle"); setStatus(""); }
+  }
+
+  if (tvVideo) {
+    tvVideo.addEventListener("playing", function () { if (tvMode) setState("playing"); });
+    tvVideo.addEventListener("waiting", function () { if (tvMode) setState("loading"); });
+    tvVideo.addEventListener("error", function () { if (tvMode && tvVideo.getAttribute("src")) leaveTvMode(true); });
+    tvVideo.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", function () {
+      if (!tvMode) return;
+      var on = tvVideo.webkitCurrentPlaybackTargetIsWireless;
+      airplayBtn.classList.toggle("on", on);
+      setStatus(on ? "Playing on AirPlay (with Now Playing card)." : "");
+      clearTimeout(tvTimer);
+      if (!on) tvTimer = setTimeout(function () {
+        // AirPlay ended (and stayed off for 6 s, not just a blip right after starting): back to normal here.
+        if (tvMode && !tvVideo.webkitCurrentPlaybackTargetIsWireless && Date.now() - tvStarted > 8000) leaveTvMode(true);
+      }, 6000);
     });
   }
 

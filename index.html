@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=40">
+  <link rel="stylesheet" href="css/style.css?v=41">
 </head>
 <body>
   <a class="skip" href="#listen">Skip to player</a>
@@ -178,9 +178,13 @@
   </div>
 
   <audio data-audio preload="none"></audio>
+  <!-- TEST (?apcard): plays the stream with the "Now Playing" card picture for AirPlay to TVs.
+       An <audio> element can't play a stream with a picture track; a <video> can. Kept tiny and invisible. -->
+  <video data-tv playsinline webkit-playsinline x-webkit-airplay="allow" preload="none"
+         style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
   <!-- Bump ?v= when these files change, so browsers don't mix old and new versions. -->
-  <script src="js/config.js?v=40"></script>
-  <script src="js/player.js?v=40"></script>
+  <script src="js/config.js?v=41"></script>
+  <script src="js/player.js?v=41"></script>
 </body>
 </html>
