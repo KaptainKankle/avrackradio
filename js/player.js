@@ -801,23 +801,11 @@
       airplayBtn.classList.toggle("on", on);
       if (on) airplayBtn.hidden = false;
       setStatus(on ? "Playing on AirPlay." : "");
-      // Switch to (or back from) the stream with the picture once AirPlay has settled.
-      // Swapping the stream makes Safari briefly report "not wireless" and then "wireless" again,
-      // so switching BACK needs AirPlay to stay off for 6 s, and blips right after our own swap
-      // are ignored. Otherwise the two switches trigger each other in a loop (seen 2026-12-08).
-      clearTimeout(airplayTimer);
-      var wait = on ? 1200 : 6000;
-      airplayTimer = setTimeout(function () {
-        var now = audio.webkitCurrentPlaybackTargetIsWireless;
-        if (now === airplayTv) return;
-        if (!now && Date.now() - startedAt < 8000) return;          // blip from our own swap
-        var t = Date.now();
-        airplaySwitches = airplaySwitches.filter(function (x) { return t - x < 60000; });
-        if (airplaySwitches.length >= 4) return;                     // safety net: never loop
-        airplaySwitches.push(t);
-        airplayTv = now;
-        if (wantPlaying) { retried = false; start(); }
-      }, wait);
+      // No stream swapping during AirPlay (2026-12-08): swapping to hls/tv.m3u8 mid-AirPlay first
+      // looped, then Safari stopped handing the new stream to the TV (the TV sat on its AirPlay
+      // screen while the iPad tried to play the picture stream itself). AirPlay now keeps the
+      // normal stream, which TVs and receivers play reliably. The Now Playing card on TVs needs
+      // a different approach; airplayTv stays false until then.
     });
     airplayBtn.addEventListener("click", function () {
       if (!wantPlaying) { retried = false; start(); } // the picker needs something to send
