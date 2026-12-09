@@ -26,9 +26,13 @@
     #media { display: none; }
 
     /* blurred cover behind everything */
-    .ambient { position: fixed; inset: -10%; background-size: cover; background-position: center;
-      filter: blur(80px) saturate(1.3); opacity: .35; transition: background-image .8s ease, opacity .8s ease; }
-    .ambient::after { content: ""; position: fixed; inset: 0;
+    /* Performance (2026-12-08): a Chromecast struggles to blur a full-screen picture, so each layer is
+       a tiny picture (12% of the screen) blurred a little, then stretched 10x. It looks the same and
+       costs far less. Two layers crossfade, and only their opacity animates. */
+    .ambient { position: fixed; left: 50%; top: 50%; width: 12vw; height: 12vh; background-size: cover; background-position: center;
+      transform: translate(-50%, -50%) scale(10); filter: blur(8px) saturate(1.3); opacity: 0; transition: opacity .8s ease; will-change: opacity; }
+    .ambient.show { opacity: .35; }
+    .shade { position: fixed; inset: 0;
       background: radial-gradient(ellipse at 30% 50%, transparent 0, rgba(11, 11, 16, .65) 70%), linear-gradient(rgba(11,11,16,.2), rgba(11,11,16,.75)); }
 
     .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6vw; padding: 0 8vw; }
@@ -69,7 +73,7 @@
   </style>
 </head>
 <body class="waiting">
-  <div class="ambient" id="ambient"></div>
+  <div class="ambient" id="ambientA"></div><div class="ambient" id="ambientB"></div><div class="shade"></div>
 
   <main class="screen">
     <div class="cover"><img id="coverA" alt=""><img id="coverB" alt=""></div>
@@ -112,11 +116,12 @@
       dbgLines.forEach(function (l) { var div = document.createElement("div"); div.textContent = l.t; if (l.e) div.className = "err"; box.appendChild(div); });
     }
     window.addEventListener("error", function (e) { dbg("JS error: " + e.message, true); });
-    dbg("receiver loaded, v44+debug, " + (navigator.userAgent.match(/CrKey\/[\d.]+|Android [\d.]+/) || ["?"])[0]);
+    dbg("receiver loaded, v45+debug, " + (navigator.userAgent.match(/CrKey\/[\d.]+|Android [\d.]+/) || ["?"])[0]);
 
     /* ---------- screen ---------- */
 
     var front = $("coverA"), back = $("coverB"), shownArt = "", wantArt = "";
+    var ambFront = $("ambientA"), ambBack = $("ambientB");
     function showArt(url) {
       url = url || LOGO;
       if (url === shownArt || url === wantArt) return;
@@ -127,9 +132,11 @@
       var go = function () {
         if (wantArt !== url) return;                  // a newer cover was asked for meanwhile
         wantArt = ""; shownArt = url;
-        $("ambient").style.backgroundImage = 'url("' + url + '")';
+        ambBack.style.backgroundImage = 'url("' + url + '")';
         back.classList.add("show"); front.classList.remove("show");
+        ambBack.classList.add("show"); ambFront.classList.remove("show");
         var t = front; front = back; back = t;        // crossfade between the two <img>s
+        t = ambFront; ambFront = ambBack; ambBack = t;  // and the two background layers
       };
       back.onload = function () {
         back.onload = back.onerror = null;
