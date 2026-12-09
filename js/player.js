@@ -860,7 +860,11 @@
 
   castBtn.addEventListener("click", function () {
     // Opens Chrome's device list; when already casting it offers "Stop casting".
-    if (castCtx) castCtx.requestSession().catch(function () { /* closed the picker */ });
+    if (castCtx) castCtx.requestSession().catch(function (err) {
+      // "cancel" = the picker was closed. Anything else is a real failure: show Google's error code.
+      var code = (err && (err.code || err)) || "unknown";
+      if (code !== "cancel" && code !== chrome.cast.ErrorCode.CANCEL) setStatus("Couldn’t start casting (" + code + ").", "err");
+    });
   });
 
   function castDeviceName() {
@@ -890,9 +894,9 @@
     req.autoplay = true;
     setState("loading");
     setStatus("Casting to " + castDeviceName() + ".");
-    session.loadMedia(req).catch(function () {
+    session.loadMedia(req).catch(function (err) {
       setState("idle");
-      setStatus("Couldn’t start the stream on " + castDeviceName() + ".", "err");
+      setStatus("Couldn’t start the stream on " + castDeviceName() + " (" + ((err && (err.code || err.description)) || err || "error") + ").", "err");
     });
   }
 
