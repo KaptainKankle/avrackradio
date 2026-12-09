@@ -602,7 +602,7 @@
         .then(function (j) {
           if (j && j.title === t) {
             if (!j.v) return null; // this song has no embedded artwork
-            var url = new URL("cover.jpg?v=" + j.v, cfg.coverUrl).href;
+            var url = ownCoverUrl(j.v); // covers/<v>.jpg: the same address the history uses
             return { art: url, thumb: url, url: "", source: "", own: true };
           }
           if (++tries < 6 && t === lastTitle) return wait(2000).then(attempt);
@@ -646,8 +646,9 @@
         remote = list.filter(function (x) { return x && typeof x.title === "string" && x.title && +x.t > 0; }).slice(0, max + 5);
         el.recentNote.textContent = "The latest songs on " + cfg.stationName + ".";
         renderRecent(remote);
-        // Following HLS: if this song's own cover was recorded after we looked, show it now.
-        var e = syncedWall() !== null && historyEntry(lastTitle);
+        // This song's own cover was recorded (or upgraded to Apple's sharper copy) after we looked:
+        // show the newer one.
+        var e = historyEntry(lastTitle);
         if (e && e.v && el.cover.src !== ownCoverUrl(e.v)) loadArt(lastTitle, parseTitle(lastTitle));
       })
       .catch(function () { if (remote === null) renderRecent(local); });
@@ -830,9 +831,11 @@
   function initCast() {
     var F = cast.framework;
     castCtx = F.CastContext.getInstance();
+    // The AvRack receiver (live cover, title, artist) once published; Google's standard one until then.
+    // Testing before it's published (it only runs on registered test devices): add ?castapp to the address.
+    var receiverId = cfg.castAppId || (/[?&]castapp\b/.test(location.search) ? "6BF25C5E" : "");
     castCtx.setOptions({
-      // The AvRack receiver (live cover, title, artist) once registered; Google's standard one until then.
-      receiverApplicationId: cfg.castAppId || chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
+      receiverApplicationId: receiverId || chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
       autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
     });
     function onCastState() {
