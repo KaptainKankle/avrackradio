@@ -795,21 +795,29 @@
       airplayBtn.hidden = e.availability !== "available" && !audio.webkitCurrentPlaybackTargetIsWireless;
       if (diagLabel) diagLabel.textContent = diagLabel.textContent.replace(/^AirPlay: [^·]*/, "AirPlay: " + (e.availability === "available" ? "devices found " : "no devices found "));
     });
-    var airplayTimer = null;
+    var airplayTimer = null, airplaySwitches = [];
     audio.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", function () {
       var on = audio.webkitCurrentPlaybackTargetIsWireless;
       airplayBtn.classList.toggle("on", on);
       if (on) airplayBtn.hidden = false;
       setStatus(on ? "Playing on AirPlay." : "");
-      // Switch to (or back from) the stream with the picture once AirPlay has settled, so a
-      // brief flicker in the route doesn't restart playback twice.
+      // Switch to (or back from) the stream with the picture once AirPlay has settled.
+      // Swapping the stream makes Safari briefly report "not wireless" and then "wireless" again,
+      // so switching BACK needs AirPlay to stay off for 6 s, and blips right after our own swap
+      // are ignored. Otherwise the two switches trigger each other in a loop (seen 2026-12-08).
       clearTimeout(airplayTimer);
+      var wait = on ? 1200 : 6000;
       airplayTimer = setTimeout(function () {
         var now = audio.webkitCurrentPlaybackTargetIsWireless;
         if (now === airplayTv) return;
+        if (!now && Date.now() - startedAt < 8000) return;          // blip from our own swap
+        var t = Date.now();
+        airplaySwitches = airplaySwitches.filter(function (x) { return t - x < 60000; });
+        if (airplaySwitches.length >= 4) return;                     // safety net: never loop
+        airplaySwitches.push(t);
         airplayTv = now;
         if (wantPlaying) { retried = false; start(); }
-      }, 1200);
+      }, wait);
     });
     airplayBtn.addEventListener("click", function () {
       if (!wantPlaying) { retried = false; start(); } // the picker needs something to send
