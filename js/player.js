@@ -459,7 +459,9 @@
       var which = useHls ? (streamUrl().match(/[^\/]+\.m3u8$/) || [""])[0] : "";
       syncLabel.textContent = "Site v" + BUILD + " · " + (!useHls ? "Stream: live (not HLS)"
         : pw === null ? "Stream: HLS " + which + " (timing not known yet)"
-        : "Stream: HLS " + which + ", hearing " + Math.round((Date.now() - pw) / 1000) + " s behind live");
+        : "Stream: HLS " + which + ", hearing " + Math.round((Date.now() - pw) / 1000) + " s behind live")
+        + (castCtx ? " · Cast: " + castCtx.getCastState() + (casting ? ", casting" : "") + ", device "
+          + ((castCtx.getCurrentSession() && castCtx.getCurrentSession().getMediaSession() && castCtx.getCurrentSession().getMediaSession().playerState) || "-") : "");
     }
     var w = syncedWall();
     if (w === null) return;
@@ -785,6 +787,7 @@
   /* ================= casting: AirPlay and Chromecast ================= */
 
   var casting = false;              // a Chromecast session is active
+  var castLoading = false;          // the stream was just sent to the device, waiting for its answer
   var castCtx = null, remote = null, remoteCtl = null;
   var castBtn = $("[data-cast]");
 
@@ -874,6 +877,10 @@
   // Chrome, never on iPhone/iPad (Chrome there can't cast from web pages).
   var appleMobile = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (window.chrome && !appleMobile && !blocked(stream().url)) {
+    // Chrome's own built-in casting of <audio>/<video> would compete with our Cast button, so turn
+    // it off here. (Never on Apple devices: there the same switch also turns off AirPlay.)
+    audio.disableRemotePlayback = true;
+    if (tvVideo) tvVideo.disableRemotePlayback = true;
     window.__onGCastApiAvailable = function (ok) { if (ok) initCast(); };
     var castScript = document.createElement("script");
     castScript.src = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
@@ -904,17 +911,37 @@
     castCtx.addEventListener(F.CastContextEventType.SESSION_STATE_CHANGED, function (e) {
       var S = F.SessionState;
       if (e.sessionState === S.SESSION_STARTED) beginCasting(e.session, true);
-      else if (e.sessionState === S.SESSION_RESUMED) beginCasting(e.session, !e.session.getMediaSession());
+      // RESUMED = this tab joined a cast that's already running (another tab, or this page reloaded).
+      // Only attach to it: never start the stream again (2026-12-09: two open tabs both loading
+      // the stream collided, the cast failed and the other tab was left with an error).
+      else if (e.sessionState === S.SESSION_RESUMED) beginCasting(e.session, false);
       else if (e.sessionState === S.SESSION_ENDED) endCasting();
     });
 
     remote = new F.RemotePlayer();
     remoteCtl = new F.RemotePlayerController(remote);
-    remoteCtl.addEventListener(F.RemotePlayerEventType.PLAYER_STATE_CHANGED, function () {
-      if (!casting) return;
-      var st = remote.playerState;
-      setState(st === "PLAYING" ? "playing" : (st === "BUFFERING" || st === "LOADING") ? "loading" : "idle");
-    });
+    remoteCtl.addEventListener(F.RemotePlayerEventType.PLAYER_STATE_CHANGED, syncCast);
+    remoteCtl.addEventListener(F.RemotePlayerEventType.IS_CONNECTED_CHANGED, syncCast);
+
+    // The page can miss updates (phone locked, Chrome in the background), so check again whenever
+    // it's back on screen, and every few seconds while casting.
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) syncCast(); });
+    setInterval(function () { if (casting || castCtx.getCurrentSession()) syncCast(); }, 4000);
+    syncCast();
+  }
+
+  // Make the page match the real cast: attach to a running cast it didn't know about, and show
+  // what the device is doing (playing / connecting / stopped).
+  function syncCast() {
+    if (!castCtx) return;
+    var s = castCtx.getCurrentSession();
+    if (s && !casting) beginCasting(s, false);
+    else if (!s && casting) { endCasting(); return; }
+    if (!casting) return;
+    var ms = s.getMediaSession && s.getMediaSession();
+    var st = (ms && ms.playerState) || (remote && remote.playerState) || "IDLE";
+    if (castLoading && st === "IDLE") return;   // just sent the stream; the device hasn't reported yet
+    setState(st === "PLAYING" ? "playing" : (st === "BUFFERING" || st === "LOADING") ? "loading" : "idle");
   }
 
   castBtn.addEventListener("click", function () {
@@ -954,7 +981,12 @@
     if (/[?&]castdebug\b/.test(location.search)) req.customData = { debug: true };
     setState("loading");
     setStatus("Casting to " + castDeviceName() + ".");
-    session.loadMedia(req).catch(function (err) {
+    castLoading = true;
+    session.loadMedia(req).then(function () {
+      castLoading = false;
+      syncCast();
+    }, function (err) {
+      castLoading = false;
       setState("idle");
       setStatus("Couldn’t start the stream on " + castDeviceName() + " (" + ((err && (err.code || err.description)) || err || "error") + ").", "err");
     });
