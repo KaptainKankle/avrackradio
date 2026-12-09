@@ -884,9 +884,11 @@
   function initCast() {
     var F = cast.framework;
     castCtx = F.CastContext.getInstance();
-    // The AvRack receiver (live cover, title, artist) once published; Google's standard one until then.
-    // Testing before it's published (it only runs on registered test devices): add ?castapp to the address.
-    var receiverId = cfg.castAppId || (/[?&]castapp\b/.test(location.search) ? "6BF25C5E" : "");
+    // The AvRack receiver (live cover, title, artist): cfg.castAppId, published 2026-12-08.
+    // ?nocastapp = Google's standard receiver (for a device that doesn't list the AvRack one yet);
+    // ?castapp = the AvRack receiver even if castAppId is empty; ?castdebug = show its debug panel.
+    var receiverId = /[?&]nocastapp\b/.test(location.search) ? ""
+      : cfg.castAppId || (/[?&]castapp\b/.test(location.search) ? "6BF25C5E" : "");
     castCtx.setOptions({
       receiverApplicationId: receiverId || chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
       autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
@@ -949,6 +951,7 @@
     if (!session) return;
     var req = new chrome.cast.media.LoadRequest(castMediaInfo());
     req.autoplay = true;
+    if (/[?&]castdebug\b/.test(location.search)) req.customData = { debug: true };
     setState("loading");
     setStatus("Casting to " + castDeviceName() + ".");
     session.loadMedia(req).catch(function (err) {

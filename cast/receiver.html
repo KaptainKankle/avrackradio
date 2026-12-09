@@ -65,7 +65,10 @@
     body.waiting .screen { display: none; }
     body.waiting .idle { display: flex; }
 
-    /* TEMPORARY debug panel (2026-12-08): shows what the receiver is doing, for testing */
+    /* Debug panel: what the receiver is doing. Hidden unless the cast was started from the site with
+       ?castdebug in the address (or the preview has &debug). */
+    .debug { display: none; }
+    body.debug .debug { display: block; }
     .debug { position: fixed; left: 1.2vw; bottom: 1.2vh; max-width: 46vw; padding: .8vh .8vw; border-radius: .6vw;
       background: rgba(0, 0, 0, .72); color: #9fe8c4; font: 500 1.05vw/1.35 ui-monospace, Menlo, Consolas, monospace; z-index: 9; }
     .debug div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -105,7 +108,8 @@
     var preview = /[?&]preview\b/.test(location.search);
     var $ = function (id) { return document.getElementById(id); };
 
-    // TEMPORARY debug panel: last 12 events, newest at the bottom
+    // Debug panel (hidden unless asked for): last 12 events, newest at the bottom
+    if (preview && /[?&]debug\b/.test(location.search)) document.body.classList.add("debug");
     var dbgLines = [];
     function dbg(msg, isErr) {
       var d = new Date(), ts = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2);
@@ -116,7 +120,7 @@
       dbgLines.forEach(function (l) { var div = document.createElement("div"); div.textContent = l.t; if (l.e) div.className = "err"; box.appendChild(div); });
     }
     window.addEventListener("error", function (e) { dbg("JS error: " + e.message, true); });
-    dbg("receiver loaded, v45+debug, " + (navigator.userAgent.match(/CrKey\/[\d.]+|Android [\d.]+/) || ["?"])[0]);
+    dbg("receiver loaded, v46, " + (navigator.userAgent.match(/CrKey\/[\d.]+|Android [\d.]+/) || ["?"])[0]);
 
     /* ---------- screen ---------- */
 
@@ -290,6 +294,7 @@
 
       // Whatever the sender asks for, it's our live stream: mark it live so the TV doesn't show a seek bar.
       pm.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, function (req) {
+        if (req.customData && req.customData.debug) document.body.classList.add("debug");
         if (req.media) {
           req.media.streamType = cast.framework.messages.StreamType.LIVE;
           if (!req.media.contentType) req.media.contentType = "audio/aac";
