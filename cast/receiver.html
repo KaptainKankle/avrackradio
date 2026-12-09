@@ -112,7 +112,7 @@
       dbgLines.forEach(function (l) { var div = document.createElement("div"); div.textContent = l.t; if (l.e) div.className = "err"; box.appendChild(div); });
     }
     window.addEventListener("error", function (e) { dbg("JS error: " + e.message, true); });
-    dbg("receiver loaded, v43+debug, " + (navigator.userAgent.match(/CrKey\/[\d.]+|Android [\d.]+/) || ["?"])[0]);
+    dbg("receiver loaded, v44+debug, " + (navigator.userAgent.match(/CrKey\/[\d.]+|Android [\d.]+/) || ["?"])[0]);
 
     /* ---------- screen ---------- */
 
@@ -192,13 +192,24 @@
     // The song info is live, but the TV plays a few seconds behind live (what it has buffered).
     // So a new song is held back by that much, and shown when the TV actually starts playing it.
     // (Added 2026-12-08: titles and art used to switch a few seconds early.)
+    // Chromecasts don't always report their buffer; then assume this (Icecast sends ~2 s up front,
+    // plus the TV's own buffer). Tune by watching the music change against the screen.
+    var DEFAULT_BEHIND = 4;
+    function mediaInfo() {
+      var m = $("media"), b = m.buffered, r = [];
+      try { for (var i = 0; i < b.length; i++) r.push(b.start(i).toFixed(1) + "-" + b.end(i).toFixed(1)); } catch (e) { }
+      return "buf[" + r.join(",") + "] at " + (m.currentTime || 0).toFixed(1) + (m.paused ? " paused" : "") + " rs" + m.readyState;
+    }
     function behind() {
+      if (preview) return 0;
       var m = $("media");
       try {
-        if (!preview && m.buffered.length && !m.paused)
-          return Math.max(0, Math.min(20, m.buffered.end(m.buffered.length - 1) - m.currentTime));
+        if (m.buffered.length && !m.paused) {
+          var ahead = m.buffered.end(m.buffered.length - 1) - m.currentTime;
+          if (ahead > 1.5 && ahead < 30) return ahead;
+        }
       } catch (e) { /* not known */ }
-      return 0;
+      return DEFAULT_BEHIND;
     }
     var pending = null;   // { t, v, due }: the next song, waiting for the TV to reach it
     function apply(t, v) {
@@ -234,6 +245,7 @@
         var wait = Math.max(0, behind() - 1);
         pending = { t: t, v: v, due: Date.now() + wait * 1000 };
         dbg("next: " + t + " (in " + wait.toFixed(1) + " s)");
+        if (!preview) dbg("tv: " + mediaInfo());
         lookupArt(t, v).then(function (art) { if (art) { var i = new Image(); i.src = art; } });   // preload
       });
     }
