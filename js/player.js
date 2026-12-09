@@ -41,6 +41,7 @@
   // because TVs play the stream themselves and only show what's in it. Not used otherwise:
   // the picture costs ~67 kbps.
   var airplayTv = false;
+  var apcardTest = /[?&]apcard\b/.test(location.search);   // TEST switch for the AirPlay card (see AirPlay below)
   function streamUrl() {
     var s = stream();
     if (useHls && airplayTv && s.hls) return s.hls.replace(/[^\/]+\.m3u8$/, "tv.m3u8");
@@ -105,6 +106,10 @@
   function onError() {
     if (!wantPlaying) return;
     clearTimeout(connectTimer);
+    // The card stream failing while NOT AirPlaying (e.g. menu still open): fall back to the normal one.
+    if (airplayTv && !audio.webkitCurrentPlaybackTargetIsWireless) {
+      airplayTv = false; retried = false; setStatus(""); start(); return;
+    }
     if (!retried) { retried = true; setStatus("Reconnecting…", "warn"); start(); return; }
     fail("Couldn’t reach the stream. It may be down for a moment; try again shortly.");
   }
@@ -801,14 +806,37 @@
       airplayBtn.classList.toggle("on", on);
       if (on) airplayBtn.hidden = false;
       setStatus(on ? "Playing on AirPlay." : "");
-      // No stream swapping during AirPlay (2026-12-08): swapping to hls/tv.m3u8 mid-AirPlay first
-      // looped, then Safari stopped handing the new stream to the TV (the TV sat on its AirPlay
-      // screen while the iPad tried to play the picture stream itself). AirPlay now keeps the
-      // normal stream, which TVs and receivers play reliably. The Now Playing card on TVs needs
-      // a different approach; airplayTv stays false until then.
+      // No stream swapping DURING AirPlay (2026-12-08): swapping to hls/tv.m3u8 mid-AirPlay first
+      // looped, then Safari stopped handing the new stream to the TV. Default AirPlay keeps the
+      // normal stream, which TVs and receivers play reliably.
+      // TEST (?apcard): the card stream is chosen BEFORE AirPlay starts (see the button below).
+      // Here only the way back: once AirPlay has been off for 6 s, return to the normal stream
+      // (not AirPlaying any more, so that swap is safe).
+      if (apcardTest) {
+        clearTimeout(airplayTimer);
+        if (!on && airplayTv) airplayTimer = setTimeout(function () {
+          if (!audio.webkitCurrentPlaybackTargetIsWireless && airplayTv) {
+            airplayTv = false;
+            if (wantPlaying) { retried = false; start(); }
+          }
+        }, 6000);
+      }
     });
     airplayBtn.addEventListener("click", function () {
-      if (!wantPlaying) { retried = false; start(); } // the picker needs something to send
+      var wireless = audio.webkitCurrentPlaybackTargetIsWireless;
+      if (apcardTest && useHls && !wireless) {
+        // Switch to the stream with the "Now Playing" card while still playing here, THEN open
+        // the AirPlay menu, so a TV gets the card stream from the start (nothing swaps mid-AirPlay).
+        airplayTv = true; retried = false; start();
+        // Menu cancelled, or an audio-only receiver that stays "not wireless"? Back to normal after 30 s.
+        clearTimeout(airplayTimer);
+        airplayTimer = setTimeout(function () {
+          if (!audio.webkitCurrentPlaybackTargetIsWireless && airplayTv) {
+            airplayTv = false;
+            if (wantPlaying) { retried = false; start(); }
+          }
+        }, 30000);
+      } else if (!wantPlaying) { retried = false; start(); } // the picker needs something to send
       audio.webkitShowPlaybackTargetPicker();
     });
   }
