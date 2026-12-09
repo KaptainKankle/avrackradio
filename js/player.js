@@ -788,7 +788,7 @@
 
   var casting = false;              // a Chromecast session is active
   var castLoading = false;          // the stream was just sent to the device, waiting for its answer
-  var castCtx = null, remote = null, remoteCtl = null;
+  var castCtx = null, castPlayer = null, remoteCtl = null;   // (not "remote": that name is the Recently played list above)
   var castBtn = $("[data-cast]");
 
   // AirPlay (Safari and other WebKit browsers on Apple devices): Apple's own picker.
@@ -918,8 +918,8 @@
       else if (e.sessionState === S.SESSION_ENDED) endCasting();
     });
 
-    remote = new F.RemotePlayer();
-    remoteCtl = new F.RemotePlayerController(remote);
+    castPlayer = new F.RemotePlayer();
+    remoteCtl = new F.RemotePlayerController(castPlayer);
     remoteCtl.addEventListener(F.RemotePlayerEventType.PLAYER_STATE_CHANGED, syncCast);
     remoteCtl.addEventListener(F.RemotePlayerEventType.IS_CONNECTED_CHANGED, syncCast);
 
@@ -939,7 +939,7 @@
     else if (!s && casting) { endCasting(); return; }
     if (!casting) return;
     var ms = s.getMediaSession && s.getMediaSession();
-    var st = (ms && ms.playerState) || (remote && remote.playerState) || "IDLE";
+    var st = (ms && ms.playerState) || (castPlayer && castPlayer.playerState) || "IDLE";
     if (castLoading && st === "IDLE") return;   // just sent the stream; the device hasn't reported yet
     setState(st === "PLAYING" ? "playing" : (st === "BUFFERING" || st === "LOADING") ? "loading" : "idle");
   }
@@ -998,7 +998,7 @@
     if (wantPlaying) stop();   // the device plays it now, not this page
     setStatus("Casting to " + castDeviceName() + ".");
     if (load) castLoad();
-    else setState(remote && remote.playerState === "PLAYING" ? "playing" : "idle");
+    else syncCast();   // joined a running cast: show what the device is doing
   }
 
   function endCasting() {
