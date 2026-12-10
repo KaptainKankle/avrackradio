@@ -1,0 +1,13 @@
+{
+  "name": "avrack-tests",
+  "private": true,
+  "description": "Browser tests for avrackradio.com: Chromecast, AirPlay, phone features (see README.md)",
+  "scripts": {
+    "serve": "python devserver.py .. 8080",
+    "test": "node run-all.js",
+    "test:live": "node run-all.js https://avrackradio.com/"
+  },
+  "dependencies": {
+    "playwright-core": "^1.48.2"
+  }
+}
