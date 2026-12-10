@@ -1001,18 +1001,25 @@
     // After a longer lock, Android Chrome can drop this page's cast connection altogether while the
     // TV keeps playing; a reload re-joins it (seen 2026-12-09). So: casting when hidden, back on
     // screen and no longer connected → reload once (at most once a minute).
-    var castAtHide = false;
+    // v51: after a longer lock the library can still CLAIM to be connected while the connection is
+    // dead (Stop does nothing, the cast menu lists every device). So casting + hidden for 30 s or
+    // more → reload as soon as the page is back, no questions asked.
+    var castAtHide = false, hiddenAt = 0;
+    function rejoinByReload() {
+      var last = 0;
+      try { last = +(sessionStorage.getItem("avrack-cast-rejoin") || 0); sessionStorage.setItem("avrack-cast-rejoin", String(Date.now())); } catch (e) { /* no storage: still fine */ }
+      if (Date.now() - last > 60000) location.reload();
+    }
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden) { castAtHide = casting; return; }
+      if (document.hidden) { castAtHide = casting; hiddenAt = Date.now(); return; }
       syncCast();
       if (!castAtHide) return;
       castAtHide = false;
+      if (Date.now() - hiddenAt >= 30000) { rejoinByReload(); return; }
       setTimeout(function () {
         var cs = castCtx.getCastState();
         if (document.hidden || cs === F.CastState.CONNECTED || cs === F.CastState.CONNECTING) return;
-        var last = 0;
-        try { last = +(sessionStorage.getItem("avrack-cast-rejoin") || 0); sessionStorage.setItem("avrack-cast-rejoin", String(Date.now())); } catch (e) { /* no storage: still fine */ }
-        if (Date.now() - last > 60000) location.reload();
+        rejoinByReload();
       }, 2000);
     });
     setInterval(function () { if (casting || castCtx.getCurrentSession()) syncCast(); }, 4000);
