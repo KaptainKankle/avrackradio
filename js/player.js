@@ -837,19 +837,34 @@
   // The play button while the card player is in use. On AirPlay, Stop only pauses it and keeps the
   // TV connected; Play restarts it at live, so the TV gets the card again (2026-12-09: tearing it
   // down made Play start the plain <audio> player, and the TV showed a bare black screen).
+  // (v48: iOS reports "not wireless" while paused and for a while after Play, and a TV took ~23 s
+  // to pick the card up again; so Play always restarts the card player, and only a long "off"
+  // falls back to the normal player: see checkTvOff.)
   function tvPlayPause() {
-    if (!tvVideo.webkitCurrentPlaybackTargetIsWireless) { leaveTvMode(false); return; }   // not on AirPlay: just stop
     if (tvPaused) {
-      tvPaused = false; wantPlaying = true;
+      tvPaused = false; wantPlaying = true; tvStarted = Date.now();
       setState("loading"); setStatus("Playing on AirPlay (with Now Playing card).");
       tvVideo.src = tvUrl();
       var p = tvVideo.play();
       if (p && p.catch) p.catch(function () { /* errors handled by the "error" event */ });
-    } else {
-      tvPaused = true; wantPlaying = false;
-      tvVideo.pause();
-      setState("idle"); setStatus("Paused · still connected to AirPlay.");
+      checkTvOff();
+      return;
     }
+    if (!tvVideo.webkitCurrentPlaybackTargetIsWireless) { leaveTvMode(false); return; }   // not on AirPlay yet: just stop
+    tvPaused = true; wantPlaying = false; clearTimeout(tvTimer);
+    tvVideo.pause();
+    setState("idle"); setStatus("Paused · still connected to AirPlay.");
+  }
+
+  // AirPlay looks off: give the TV up to 25 s from the (re)start to take the card stream, and at
+  // least 6 s of "off", before going back to the normal player. Never while paused.
+  var TV_GRACE = 25000;
+  function checkTvOff() {
+    clearTimeout(tvTimer);
+    if (!tvMode || tvPaused || tvVideo.webkitCurrentPlaybackTargetIsWireless) return;
+    tvTimer = setTimeout(function () {
+      if (tvMode && !tvPaused && !tvVideo.webkitCurrentPlaybackTargetIsWireless) leaveTvMode(true);
+    }, Math.max(6000, TV_GRACE - (Date.now() - tvStarted)));
   }
 
   function enterTvMode() {
@@ -886,12 +901,8 @@
       if (!tvMode) return;
       var on = tvVideo.webkitCurrentPlaybackTargetIsWireless;
       airplayBtn.classList.toggle("on", on);
-      setStatus(on ? (tvPaused ? "Paused · still connected to AirPlay." : "Playing on AirPlay (with Now Playing card).") : "");
-      clearTimeout(tvTimer);
-      if (!on) tvTimer = setTimeout(function () {
-        // AirPlay ended (and stayed off for 6 s, not just a blip right after starting): back to normal here.
-        if (tvMode && !tvVideo.webkitCurrentPlaybackTargetIsWireless && Date.now() - tvStarted > 8000) leaveTvMode(true);
-      }, 6000);
+      setStatus(tvPaused ? "Paused · still connected to AirPlay." : on ? "Playing on AirPlay (with Now Playing card)." : "");
+      if (on) clearTimeout(tvTimer); else checkTvOff();
     });
   }
 
