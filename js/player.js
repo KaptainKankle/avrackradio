@@ -1150,19 +1150,29 @@
   // Tap the cover (or the mini player's art/title) on a phone: the same player fills the screen.
   // Close with the ⌄ button, a swipe down, the phone's back gesture (it adds a history step, so
   // Back closes it instead of leaving the site), or Escape. (2026-12-09)
-  var npFull = false, phoneMq = window.matchMedia ? window.matchMedia("(max-width: 860px)") : null;
+  // (phones: narrow, or short = a phone turned sideways)
+  var npFull = false, phoneMq = window.matchMedia ? window.matchMedia("(max-width: 860px), (max-height: 500px)") : null;
+  // v57: on Android, also ask for real full screen (browser bars and status bar hidden), the owner's
+  // Pixel showed the browser's bottom bar. iPhone Safari doesn't allow it for pages (only video).
+  var fsApi = !appleMobile && document.documentElement.requestFullscreen && document.exitFullscreen;
   function openFull() {
     if (npFull || !phoneMq || !phoneMq.matches) return;
     npFull = true;
     body.classList.add("np-full");
     try { history.pushState({ npFull: true }, ""); } catch (e) { /* fine without */ }
+    if (fsApi && !document.fullscreenElement) {
+      try { var r = document.documentElement.requestFullscreen({ navigationUI: "hide" }); if (r && r.catch) r.catch(function () { /* not allowed: the page view still works */ }); } catch (e) { }
+    }
   }
   function closeFull(fromBack) {
     if (!npFull) return;
     npFull = false;
     body.classList.remove("np-full");
+    if (fsApi && document.fullscreenElement) { try { var r = document.exitFullscreen(); if (r && r.catch) r.catch(function () { }); } catch (e) { } }
     if (!fromBack && history.state && history.state.npFull) { try { history.back(); } catch (e) { } }
   }
+  // Leaving real full screen some other way (Android back gesture, swipe from the edge): close too.
+  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && npFull) closeFull(false); });
   $("[data-cover]").addEventListener("click", openFull);
   document.querySelectorAll("[data-np-open]").forEach(function (n) { n.addEventListener("click", openFull); });
   $("[data-np-close]").addEventListener("click", function () { closeFull(false); });

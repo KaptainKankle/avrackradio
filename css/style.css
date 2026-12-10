@@ -290,7 +290,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
    Tap the cover (or the mini player) and the same player fills the screen. Close: the ⌄ button,
    swipe down, the phone's back gesture, or Escape. Only below 860px wide. */
 .np-expand, .np-close { display: none; }
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-height: 500px) {
   .cover { cursor: pointer; }
   .np-expand {
     display: grid; place-items: center; position: absolute; right: 14px; bottom: 14px;
@@ -311,7 +311,7 @@ body.np-full .hero {
 }
 @keyframes np-up { from { transform: translateY(5%); opacity: 0; } to { transform: none; opacity: 1; } }
 body.np-full .hero-grid { margin-block: auto; gap: 22px; }   /* centered, but never pushed under the ⌄ button */
-body.np-full .cover-wrap { width: min(78vw, 40vh); }
+body.np-full .cover-wrap { width: min(78vw, 40vh); width: min(78vw, 40dvh); }   /* dvh = the height actually visible */
 body.np-full .np-links { display: none; }                     /* secondary: on the regular page */
 body.np-full .cover { cursor: default; }
 body.np-full .np-expand { display: none; }
