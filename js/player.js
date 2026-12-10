@@ -788,6 +788,7 @@
 
   var casting = false;              // a Chromecast session is active
   var castLoading = false;          // the stream was just sent to the device, waiting for its answer
+  var castStoppedHere = false, castStopTimer = null;   // Stop pressed on this page (cleared by Play)
   var castCtx = null, castPlayer = null, remoteCtl = null;   // (not "remote": that name is the Recently played list above)
   var castBtn = $("[data-cast]");
 
@@ -939,7 +940,11 @@
     else if (!s && casting) { endCasting(); return; }
     if (!casting) return;
     var ms = s.getMediaSession && s.getMediaSession();
-    var st = (ms && ms.playerState) || (castPlayer && castPlayer.playerState) || "IDLE";
+    var st = (ms && ms.playerState) || (castPlayer && castPlayer.playerState);
+    // Connected but no word on what the device plays: Chrome on Android doesn't hand that back
+    // after a reload or a locked screen (2026-12-09, "device -" in ?art). Assume it's playing,
+    // so the button offers Stop, unless it was stopped from here.
+    if (!st) st = castStoppedHere ? "IDLE" : "PLAYING";
     if (castLoading && st === "IDLE") return;   // just sent the stream; the device hasn't reported yet
     setState(st === "PLAYING" ? "playing" : (st === "BUFFERING" || st === "LOADING") ? "loading" : "idle");
   }
@@ -981,7 +986,7 @@
     if (/[?&]castdebug\b/.test(location.search)) req.customData = { debug: true };
     setState("loading");
     setStatus("Casting to " + castDeviceName() + ".");
-    castLoading = true;
+    castLoading = true; castStoppedHere = false;
     session.loadMedia(req).then(function () {
       castLoading = false;
       syncCast();
@@ -1002,7 +1007,7 @@
   }
 
   function endCasting() {
-    casting = false;
+    casting = false; castStoppedHere = false; clearTimeout(castStopTimer);
     body.classList.remove("is-casting");
     setState("idle");
     setStatus("");
@@ -1011,14 +1016,25 @@
   // The big play button while casting: stop the device, or start it again. Decided from what the
   // button shows (playing / connecting), not from the device's reported state, which can lag or
   // never arrive, so Stop always stops.
+  // If the device doesn't confirm the stop (or this page has no handle on what it plays, e.g.
+  // after a reload or a locked phone), end the cast instead, like "Stop casting" in the menu.
   function castToggle() {
     var active = body.classList.contains("is-playing") || body.classList.contains("is-loading");
     if (active) {
-      try { remoteCtl.stop(); } catch (e) { /* fall through */ }
-      var s = castCtx && castCtx.getCurrentSession(), ms = s && s.getMediaSession && s.getMediaSession();
-      if (ms) { try { ms.stop(new chrome.cast.media.StopRequest(), function () {}, function () {}); } catch (e) { /* ignore */ } }
+      castStoppedHere = true;
       setState("idle");
+      var s = castCtx && castCtx.getCurrentSession(), ms = s && s.getMediaSession && s.getMediaSession();
+      if (!ms) { endCast(); return; }
+      try { remoteCtl.stop(); } catch (e) { /* fall through */ }
+      try { ms.stop(new chrome.cast.media.StopRequest(), function () {}, function () {}); } catch (e) { /* ignore */ }
+      clearTimeout(castStopTimer);
+      castStopTimer = setTimeout(function () {
+        if (casting && castStoppedHere && ms.playerState !== "IDLE") endCast();
+      }, 2500);
     } else castLoad();
+  }
+  function endCast() {
+    try { castCtx.endCurrentSession(true); } catch (e) { /* the SESSION_ENDED event, or syncCast, tidies up */ }
   }
 
   /* ================= mini player ================= */
