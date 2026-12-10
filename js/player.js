@@ -926,7 +926,23 @@
 
     // The page can miss updates (phone locked, Chrome in the background), so check again whenever
     // it's back on screen, and every few seconds while casting.
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) syncCast(); });
+    // After a longer lock, Android Chrome can drop this page's cast connection altogether while the
+    // TV keeps playing; a reload re-joins it (seen 2026-12-09). So: casting when hidden, back on
+    // screen and no longer connected → reload once (at most once a minute).
+    var castAtHide = false;
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) { castAtHide = casting; return; }
+      syncCast();
+      if (!castAtHide) return;
+      castAtHide = false;
+      setTimeout(function () {
+        var cs = castCtx.getCastState();
+        if (document.hidden || cs === F.CastState.CONNECTED || cs === F.CastState.CONNECTING) return;
+        var last = 0;
+        try { last = +(sessionStorage.getItem("avrack-cast-rejoin") || 0); sessionStorage.setItem("avrack-cast-rejoin", String(Date.now())); } catch (e) { /* no storage: still fine */ }
+        if (Date.now() - last > 60000) location.reload();
+      }, 2000);
+    });
     setInterval(function () { if (casting || castCtx.getCurrentSession()) syncCast(); }, 4000);
     syncCast();
   }
@@ -940,7 +956,9 @@
     else if (!s && casting) { endCasting(); return; }
     if (!casting) return;
     var ms = s.getMediaSession && s.getMediaSession();
-    var st = (ms && ms.playerState) || (castPlayer && castPlayer.playerState);
+    // (castPlayer says "IDLE" when it simply hasn't seen any media yet, e.g. right after a reload:
+    // only trust it when it has media loaded.)
+    var st = (ms && ms.playerState) || (castPlayer && castPlayer.isMediaLoaded ? castPlayer.playerState : null);
     // Connected but no word on what the device plays: Chrome on Android doesn't hand that back
     // after a reload or a locked screen (2026-12-09, "device -" in ?art). Assume it's playing,
     // so the button offers Stop, unless it was stopped from here.
