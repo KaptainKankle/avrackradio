@@ -791,6 +791,7 @@
   var casting = false;              // a Chromecast session is active
   var castLoading = false;          // the stream was just sent to the device, waiting for its answer
   var castStoppedHere = false, castStopTimer = null;   // Stop pressed on this page (cleared by Play)
+  var castRejoining = false;        // about to reload to re-join a cast: nothing may step history meanwhile
   var castCtx = null, castPlayer = null, remoteCtl = null;   // (not "remote": that name is the Recently played list above)
   var castBtn = $("[data-cast]");
 
@@ -1011,7 +1012,12 @@
     function rejoinByReload() {
       var last = 0;
       try { last = +(sessionStorage.getItem("avrack-cast-rejoin") || 0); sessionStorage.setItem("avrack-cast-rejoin", String(Date.now())); } catch (e) { /* no storage: still fine */ }
-      if (Date.now() - last > 60000) location.reload();
+      if (Date.now() - last <= 60000) return;
+      // v58: the full-screen player closing at the same moment (phone left full screen when locked)
+      // stepped history back and CANCELLED this reload. Flag it so that close skips its history
+      // step, and reload a moment later so nothing else can cancel it.
+      castRejoining = true;
+      setTimeout(function () { location.reload(); }, 400);
     }
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) { castAtHide = casting; hiddenAt = Date.now(); return; }
@@ -1169,7 +1175,7 @@
     npFull = false;
     body.classList.remove("np-full");
     if (fsApi && document.fullscreenElement) { try { var r = document.exitFullscreen(); if (r && r.catch) r.catch(function () { }); } catch (e) { } }
-    if (!fromBack && history.state && history.state.npFull) { try { history.back(); } catch (e) { } }
+    if (!fromBack && !castRejoining && history.state && history.state.npFull) { try { history.back(); } catch (e) { } }
   }
   // Leaving real full screen some other way (Android back gesture, swipe from the edge): close too.
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && npFull) closeFull(false); });
@@ -1188,6 +1194,60 @@
     if (swipeY !== null && e.changedTouches[0].clientY - swipeY > 90) closeFull(false);
     swipeY = null;
   }, { passive: true });
+
+  /* ================= "Get the app" hint (phones) ================= */
+  // Android/Chrome: the site is installable (manifest), so Chrome hands us an install prompt; we
+  // show our own small card with an Install button. iPhone: no install button is allowed, so the
+  // card explains Share → "Add to Home Screen". Shown after ~20 s on the page, not in full screen,
+  // never inside the installed app; ✕ hides it for 30 days. ?installhint shows it at once (testing).
+  (function () {
+    var KEY = "avrack.installHint", DAYS30 = 30 * 864e5;
+    var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+    var testNow = /[?&]installhint\b/.test(location.search);
+    function dismissedRecently() { try { var t = +(localStorage.getItem(KEY) || 0); return t === -1 || Date.now() - t < DAYS30; } catch (e) { return false; } }
+    function remember(v) { try { localStorage.setItem(KEY, String(v)); } catch (e) { /* fine */ } }
+    if (standalone || (!testNow && dismissedRecently()) || !phoneMq || !phoneMq.matches) return;
+
+    var deferred = null, card = null, shown = false, ready = false;
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; maybeShow(); });
+    window.addEventListener("appinstalled", function () { remember(-1); hide(); });
+
+    function build() {
+      card = document.createElement("div");
+      card.className = "install-hint";
+      card.setAttribute("role", "dialog");
+      card.setAttribute("aria-label", "Get the AvRack app");
+      var ios = appleMobile && !deferred;
+      card.innerHTML =
+        '<img src="assets/icons/icon-192.png" alt="">' +
+        '<div class="ih-text"><strong>' + (ios ? "Add AvRack to your Home Screen" : "Get the AvRack app") + '</strong>' +
+        '<span>' + (ios
+          ? 'Tap <svg viewBox="0 0 24 24" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg> Share, then “Add to Home Screen”. Opens full screen, like an app.'
+          : "Full screen, on your home screen. Free, no app store.") + '</span></div>' +
+        (ios ? "" : '<button type="button" class="ih-install">Install</button>') +
+        '<button type="button" class="ih-close" aria-label="Not now">✕</button>';
+      card.querySelector(".ih-close").addEventListener("click", function () { remember(Date.now()); hide(); });
+      var inst = card.querySelector(".ih-install");
+      if (inst) inst.addEventListener("click", function () {
+        if (!deferred) return;
+        deferred.prompt();
+        var choice = deferred.userChoice;
+        deferred = null;
+        if (choice && choice.then) choice.then(function (c) { remember(c && c.outcome === "accepted" ? -1 : Date.now()); });
+        hide();
+      });
+      document.body.appendChild(card);
+    }
+    function maybeShow() {
+      if (shown || !ready || npFull || updateNote) return;
+      if (!deferred && !appleMobile) return;   // Android/desktop Chrome: only when Chrome says it can install
+      shown = true; build();
+    }
+    function hide() { if (card) { card.remove(); card = null; } }
+    setTimeout(function () { ready = true; maybeShow(); }, testNow ? 300 : 20000);
+    // if it was waiting (full screen open), try again when it closes
+    setInterval(function () { if (!shown) maybeShow(); }, 5000);
+  })();
 
   /* ================= update check ================= */
   // Home Screen apps (and tabs left open) can keep running an old version for days, because
