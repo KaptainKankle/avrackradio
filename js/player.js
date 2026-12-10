@@ -461,7 +461,8 @@
         : pw === null ? "Stream: HLS " + which + " (timing not known yet)"
         : "Stream: HLS " + which + ", hearing " + Math.round((Date.now() - pw) / 1000) + " s behind live")
         + (castCtx ? " · Cast: " + castCtx.getCastState() + (casting ? ", casting" : "") + ", device "
-          + ((castCtx.getCurrentSession() && castCtx.getCurrentSession().getMediaSession() && castCtx.getCurrentSession().getMediaSession().playerState) || "-") : "");
+          + ((castCtx.getCurrentSession() && castCtx.getCurrentSession().getMediaSession() && castCtx.getCurrentSession().getMediaSession().playerState) || "-") : "")
+        + (tvMode ? " · " + tvDiag() : "");
     }
     var w = syncedWall();
     if (w === null) return;
@@ -834,6 +835,29 @@
   var tvPaused = false;   // Stop pressed while AirPlaying the card: paused, still connected to the TV
   function tvUrl() { var s = stream(); return withParam(s.hls.replace(/[^\/]+\.m3u8$/, "tv.m3u8"), "t", Date.now()); }
 
+  // MEASUREMENT (v49, ?art only, changes nothing): where is the TV in the card stream? Three
+  // candidate ways to tell, each shown with the song it points at, to compare against the TV:
+  //  sd = the video's getStartDate() + currentTime   an = playlist anchor (like hlsAnchor)
+  //  sk = live edge minus (seekable end - currentTime)
+  var tvAnch = null, tvJoinStamp = null, tvJoinCt = null;
+  function tvResetAnchor(url) {
+    tvAnch = null; tvJoinStamp = null; tvJoinCt = null;
+    fetch(withParam(url, "a", Date.now()), { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (txt) {
+      var st = [];
+      txt.split(/\r?\n/).forEach(function (l) { var m = /^#EXT-X-PROGRAM-DATE-TIME:(.+)$/.exec(l.trim()); if (m) st.push(Date.parse(m[1].replace(/([+-]\d\d)(\d\d)$/, "$1:$2"))); });
+      st = st.filter(function (x) { return !isNaN(x); });
+      if (st.length) { tvJoinStamp = st[Math.max(0, st.length - 3)]; if (tvJoinCt !== null) tvAnch = { wall: tvJoinStamp, ct: tvJoinCt }; }
+    }).catch(function () {});
+  }
+  function tvDiag() {
+    var ct = tvVideo.currentTime || 0, now = Date.now(), parts = [];
+    function name(w) { var e = remote && remote.length && entryAt(w); return Math.round((now - w) / 1000) + "s " + (e ? e.title.replace(/^.* - /, "").slice(0, 18) : "?"); }
+    try { var d = tvVideo.getStartDate && tvVideo.getStartDate(); if (d && d.getTime() > 0) parts.push("sd " + name(d.getTime() + ct * 1000)); else parts.push("sd none"); } catch (e) { parts.push("sd err"); }
+    parts.push(tvAnch ? "an " + name(tvAnch.wall + (ct - tvAnch.ct) * 1000) : "an none");
+    try { var sk = tvVideo.seekable; if (sk && sk.length) parts.push("sk " + name(now - 4000 - (sk.end(sk.length - 1) - ct) * 1000)); else parts.push("sk none"); } catch (e) { parts.push("sk err"); }
+    return "TV ct " + ct.toFixed(1) + (tvVideo.paused ? " paused" : "") + (tvVideo.webkitCurrentPlaybackTargetIsWireless ? " wireless" : "") + " · " + parts.join(" | ");
+  }
+
   // The play button while the card player is in use. On AirPlay, Stop only pauses it and keeps the
   // TV connected; Play restarts it at live, so the TV gets the card again (2026-12-09: tearing it
   // down made Play start the plain <audio> player, and the TV showed a bare black screen).
@@ -844,7 +868,7 @@
     if (tvPaused) {
       tvPaused = false; wantPlaying = true; tvStarted = Date.now();
       setState("loading"); setStatus("Playing on AirPlay (with Now Playing card).");
-      tvVideo.src = tvUrl();
+      var u = tvUrl(); tvVideo.src = u; tvResetAnchor(u);
       var p = tvVideo.play();
       if (p && p.catch) p.catch(function () { /* errors handled by the "error" event */ });
       checkTvOff();
@@ -874,7 +898,7 @@
     audio.pause(); audio.removeAttribute("src"); audio.load();
     wantPlaying = true;
     setState("loading");
-    tvVideo.src = tvUrl();
+    var u = tvUrl(); tvVideo.src = u; tvResetAnchor(u);
     var p = tvVideo.play();
     if (p && p.catch) p.catch(function () { /* errors handled by the "error" event */ });
     // Menu cancelled (never went wireless)? Back to the normal player after 30 s.
@@ -894,7 +918,10 @@
   }
 
   if (tvVideo) {
-    tvVideo.addEventListener("playing", function () { if (tvMode) setState("playing"); });
+    tvVideo.addEventListener("playing", function () {
+      if (tvMode) setState("playing");
+      if (tvMode && tvJoinCt === null) { tvJoinCt = tvVideo.currentTime; if (tvJoinStamp !== null) tvAnch = { wall: tvJoinStamp, ct: tvJoinCt }; }
+    });
     tvVideo.addEventListener("waiting", function () { if (tvMode) setState("loading"); });
     tvVideo.addEventListener("error", function () { if (tvMode && tvVideo.getAttribute("src")) leaveTvMode(true); });
     tvVideo.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", function () {
