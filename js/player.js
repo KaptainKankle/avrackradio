@@ -853,9 +853,9 @@
   // v50: what the TV is playing, for titles/art in sync with it during AirPlay. Safari mirrors the
   // TV's position in the card <video>, and getStartDate() reads the stream's time stamps (the iPad
   // measurement on 2026-12-09 matched the TV best: "sd"). Anything odd → null = live titles.
-  // The TV shows things ~14.5 s after the position the iPad reports (its own buffer): the owner saw the
+  // The TV shows things ~12-15 s after the position the iPad reports (its own buffer); 11 s on purpose so the page switches a little BEFORE the TV (the owner prefers that). The owner saw the
   // page switch 10-15 s before the TV with v50, ~5 s before with 12 s (v52), ~4 s after with 17 s (v53) (2026-12-09). Varies ± a few s per session (4 s chunks).
-  var TV_EXTRA_MS = 14500;
+  var TV_EXTRA_MS = 11000;
   function tvWall() {
     if (!tvVideo || tvPaused || !wantPlaying) return null;
     try {
