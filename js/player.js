@@ -435,7 +435,8 @@
   // Real time of the moment being played (ms), or null when not playing HLS.
   // (No paused/readyState checks: during AirPlay the TV plays, and this page only mirrors it.)
   function playheadWall() {
-    if (!useHls || !wantPlaying || tvMode) return null;   // card player in use: titles follow live
+    if (tvMode) return tvWall();   // AirPlay with the card: follow the TV (or live titles if unknown)
+    if (!useHls || !wantPlaying) return null;
     try {
       var d = audio.getStartDate && audio.getStartDate(); // from the chunks' time stamps, if readable
       if (d && !isNaN(d.getTime()) && d.getTime() > 0) return d.getTime() + audio.currentTime * 1000;
@@ -848,6 +849,18 @@
       st = st.filter(function (x) { return !isNaN(x); });
       if (st.length) { tvJoinStamp = st[Math.max(0, st.length - 3)]; if (tvJoinCt !== null) tvAnch = { wall: tvJoinStamp, ct: tvJoinCt }; }
     }).catch(function () {});
+  }
+  // v50: what the TV is playing, for titles/art in sync with it during AirPlay. Safari mirrors the
+  // TV's position in the card <video>, and getStartDate() reads the stream's time stamps (the iPad
+  // measurement on 2026-12-09 matched the TV best: "sd"). Anything odd → null = live titles.
+  function tvWall() {
+    if (!tvVideo || tvPaused || !wantPlaying) return null;
+    try {
+      var d = tvVideo.getStartDate && tvVideo.getStartDate();
+      if (!d || !(d.getTime() > 0)) return null;
+      var w = d.getTime() + (tvVideo.currentTime || 0) * 1000, behind = Date.now() - w;
+      return behind >= 0 && behind <= 120000 ? w : null;
+    } catch (e) { return null; }
   }
   function tvDiag() {
     var ct = tvVideo.currentTime || 0, now = Date.now(), parts = [];
