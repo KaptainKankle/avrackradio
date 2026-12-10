@@ -146,7 +146,7 @@
 
   function toggle() {
     if (casting) { castToggle(); return; }
-    if (tvMode) { leaveTvMode(false); return; }   // TEST ?apcard: Stop while the card player is in use
+    if (tvMode) { tvPlayPause(); return; }        // AirPlay with the card: pause/resume that player
     if (wantPlaying) { stop(); setStatus(""); }
     else { retried = false; setStatus(""); start(); }
   }
@@ -831,10 +831,29 @@
      the start. Nothing swaps during AirPlay. Back to the normal <audio> player when AirPlay has
      been off for 6 s, when the menu was cancelled (30 s), or if the card stream fails. */
   var tvVideo = $("[data-tv]"), tvMode = false, tvTimer = null, tvStarted = 0;
+  var tvPaused = false;   // Stop pressed while AirPlaying the card: paused, still connected to the TV
   function tvUrl() { var s = stream(); return withParam(s.hls.replace(/[^\/]+\.m3u8$/, "tv.m3u8"), "t", Date.now()); }
 
+  // The play button while the card player is in use. On AirPlay, Stop only pauses it and keeps the
+  // TV connected; Play restarts it at live, so the TV gets the card again (2026-12-09: tearing it
+  // down made Play start the plain <audio> player, and the TV showed a bare black screen).
+  function tvPlayPause() {
+    if (!tvVideo.webkitCurrentPlaybackTargetIsWireless) { leaveTvMode(false); return; }   // not on AirPlay: just stop
+    if (tvPaused) {
+      tvPaused = false; wantPlaying = true;
+      setState("loading"); setStatus("Playing on AirPlay (with Now Playing card).");
+      tvVideo.src = tvUrl();
+      var p = tvVideo.play();
+      if (p && p.catch) p.catch(function () { /* errors handled by the "error" event */ });
+    } else {
+      tvPaused = true; wantPlaying = false;
+      tvVideo.pause();
+      setState("idle"); setStatus("Paused · still connected to AirPlay.");
+    }
+  }
+
   function enterTvMode() {
-    tvMode = true; tvStarted = Date.now();
+    tvMode = true; tvStarted = Date.now(); tvPaused = false;
     // Stop the normal player without it looking like "the device paused us".
     startedAt = Date.now(); clearTimeout(connectTimer);
     audio.pause(); audio.removeAttribute("src"); audio.load();
@@ -851,6 +870,8 @@
   function leaveTvMode(resume) {
     if (!tvMode) return;
     tvMode = false; clearTimeout(tvTimer);
+    if (tvPaused) resume = false;   // paused by the listener: stay stopped
+    tvPaused = false;
     tvVideo.pause(); tvVideo.removeAttribute("src"); tvVideo.load();
     airplayBtn.classList.remove("on");
     if (resume) { retried = false; setStatus(""); start(); }   // normal player, normal stream
@@ -865,7 +886,7 @@
       if (!tvMode) return;
       var on = tvVideo.webkitCurrentPlaybackTargetIsWireless;
       airplayBtn.classList.toggle("on", on);
-      setStatus(on ? "Playing on AirPlay (with Now Playing card)." : "");
+      setStatus(on ? (tvPaused ? "Paused · still connected to AirPlay." : "Playing on AirPlay (with Now Playing card).") : "");
       clearTimeout(tvTimer);
       if (!on) tvTimer = setTimeout(function () {
         // AirPlay ended (and stayed off for 6 s, not just a blip right after starting): back to normal here.
