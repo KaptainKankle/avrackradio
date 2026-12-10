@@ -286,6 +286,45 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
   animation: fade .4s ease;
 }
 
+/* ---------- full-screen player (phones) ----------
+   Tap the cover (or the mini player) and the same player fills the screen. Close: the ⌄ button,
+   swipe down, the phone's back gesture, or Escape. Only below 860px wide. */
+.np-expand, .np-close { display: none; }
+@media (max-width: 860px) {
+  .cover { cursor: pointer; }
+  .np-expand {
+    display: grid; place-items: center; position: absolute; right: 14px; bottom: 14px;
+    width: 34px; height: 34px; border-radius: 10px; background: rgba(0, 0, 0, .5);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .np-expand svg { width: 18px; height: 18px; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  [data-np-open] { cursor: pointer; }
+}
+body.np-full { overflow: hidden; }
+body.np-full .site-header, body.np-full .mini { visibility: hidden; }
+body.np-full .hero {
+  position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column;
+  padding: calc(64px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom));
+  background: radial-gradient(120% 70% at 50% 0%, #24242f, var(--bg) 62%);
+  animation: np-up .28s ease;
+}
+@keyframes np-up { from { transform: translateY(5%); opacity: 0; } to { transform: none; opacity: 1; } }
+body.np-full .hero-grid { margin-block: auto; gap: 22px; }   /* centered, but never pushed under the ⌄ button */
+body.np-full .cover-wrap { width: min(78vw, 40vh); }
+body.np-full .np-links { display: none; }                     /* secondary: on the regular page */
+body.np-full .cover { cursor: default; }
+body.np-full .np-expand { display: none; }
+body.np-full .np-label { margin-top: 18px; }
+body.np-full .np-title { font-size: clamp(1.7rem, 7.5vw, 2.6rem); }
+body.np-full .np-close {
+  display: grid; place-items: center; position: fixed; z-index: 61;
+  top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  width: 56px; height: 38px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+  background: rgba(29, 29, 39, .85); color: var(--text);
+}
+body.np-full .np-close svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 860px) {
   .hero-grid { grid-template-columns: 1fr; }

@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=55">
+  <link rel="stylesheet" href="css/style.css?v=56">
 </head>
 <body>
   <a class="skip" href="#listen">Skip to player</a>
@@ -54,8 +54,13 @@
               <img src="assets/logo.svg" alt="">
             </div>
             <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <!-- Phones: tap the cover to open the full-screen player (see "full-screen player" in player.js) -->
+            <span class="np-expand" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></span>
           </div>
         </div>
+        <button class="np-close" type="button" data-np-close aria-label="Close full-screen player">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
 
         <div class="hero-info" id="player">
           <div class="live-row">
@@ -164,8 +169,8 @@
   <!-- Mini player: appears when the main player scrolls out of view -->
   <div class="mini" data-mini aria-label="Mini player" hidden>
     <div class="wrap mini-inner">
-      <img class="mini-art" data-mini-art src="assets/logo.svg" alt="">
-      <div class="mini-text">
+      <img class="mini-art" data-mini-art data-np-open src="assets/logo.svg" alt="">
+      <div class="mini-text" data-np-open>
         <strong data-mini-title>AvRack Radio</strong>
         <span data-mini-artist>Live</span>
       </div>
@@ -184,7 +189,7 @@
          style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
   <!-- Bump ?v= when these files change, so browsers don't mix old and new versions. -->
-  <script src="js/config.js?v=55"></script>
-  <script src="js/player.js?v=55"></script>
+  <script src="js/config.js?v=56"></script>
+  <script src="js/player.js?v=56"></script>
 </body>
 </html>

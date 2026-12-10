@@ -1146,6 +1146,39 @@
     }, { rootMargin: "-80px 0px 0px 0px" }).observe($("#listen"));
   }
 
+  /* ================= full-screen player (phones) ================= */
+  // Tap the cover (or the mini player's art/title) on a phone: the same player fills the screen.
+  // Close with the ⌄ button, a swipe down, the phone's back gesture (it adds a history step, so
+  // Back closes it instead of leaving the site), or Escape. (2026-12-09)
+  var npFull = false, phoneMq = window.matchMedia ? window.matchMedia("(max-width: 860px)") : null;
+  function openFull() {
+    if (npFull || !phoneMq || !phoneMq.matches) return;
+    npFull = true;
+    body.classList.add("np-full");
+    try { history.pushState({ npFull: true }, ""); } catch (e) { /* fine without */ }
+  }
+  function closeFull(fromBack) {
+    if (!npFull) return;
+    npFull = false;
+    body.classList.remove("np-full");
+    if (!fromBack && history.state && history.state.npFull) { try { history.back(); } catch (e) { } }
+  }
+  $("[data-cover]").addEventListener("click", openFull);
+  document.querySelectorAll("[data-np-open]").forEach(function (n) { n.addEventListener("click", openFull); });
+  $("[data-np-close]").addEventListener("click", function () { closeFull(false); });
+  window.addEventListener("popstate", function () { if (npFull) closeFull(true); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeFull(false); });
+  if (phoneMq && phoneMq.addEventListener) phoneMq.addEventListener("change", function () { if (!phoneMq.matches) closeFull(false); });
+  // Swipe down (from the top of the full-screen player) closes it
+  var hero = $("#listen"), swipeY = null;
+  hero.addEventListener("touchstart", function (e) {
+    swipeY = npFull && hero.scrollTop <= 0 && !(e.target.closest && e.target.closest("input, button")) ? e.touches[0].clientY : null;
+  }, { passive: true });
+  hero.addEventListener("touchend", function (e) {
+    if (swipeY !== null && e.changedTouches[0].clientY - swipeY > 90) closeFull(false);
+    swipeY = null;
+  }, { passive: true });
+
   /* ================= update check ================= */
   // Home Screen apps (and tabs left open) can keep running an old version for days, because
   // iOS resumes them instead of reloading. Compare this page's version (the ?v= on its own
