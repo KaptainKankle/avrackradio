@@ -1195,6 +1195,27 @@
     swipeY = null;
   }, { passive: true });
 
+  /* ================= Share ================= */
+  // The device's own share sheet (texts, WhatsApp, social apps...) with the song and the link;
+  // where that isn't available (most computers), copy the link instead. (2026-12-09)
+  (function () {
+    var btn = $("[data-share]");
+    if (!btn) return;
+    var SITE = "https://avrackradio.com/";
+    btn.addEventListener("click", function () {
+      var t = (el.title.textContent || "").trim(), a = (el.artist.textContent || "").trim();
+      var song = t && t !== cfg.stationName && a && a !== "Streaming 24/7" ? (a + " – " + t) : "";
+      var text = song ? "Listening to " + song + " on AvRack Radio" : "Listen to AvRack Radio · A to Z In Music Genre";
+      if (navigator.share) {
+        navigator.share({ title: "AvRack Radio", text: text, url: SITE }).catch(function () { /* cancelled */ });
+        return;
+      }
+      var done = function () { setStatus("Link copied – paste it anywhere to share AvRack."); setTimeout(function () { if (/^Link copied/.test(el.status.textContent)) setStatus(""); }, 4000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text + " " + SITE).then(done, function () { prompt("Copy this link to share:", SITE); });
+      else prompt("Copy this link to share:", SITE);
+    });
+  })();
+
   /* ================= "Get the app" hint (phones) ================= */
   // Android/Chrome: the site is installable (manifest), so Chrome hands us an install prompt; we
   // show our own small card with an Install button. iPhone: no install button is allowed, so the
