@@ -294,9 +294,18 @@
     window.addEventListener("error", function (e) { diagLabel.textContent += " · ERROR: " + e.message; });
     window.addEventListener("unhandledrejection", function (e) { diagLabel.textContent += " · ERROR: " + (e.reason && e.reason.message || e.reason); });
   }
+  // Where the station's own cover came from (the music PC sends it as "src", 2026-12-10).
+  var OWN_SRC = {
+    "file": "your song file",
+    "folder": "your album folder",
+    "file+apple": "your song file, sharpened with Apple's copy",
+    "folder+apple": "your album folder, sharpened with Apple's copy",
+    "radioboss": "RadioBOSS's copy of your file",
+    "radioboss+apple": "RadioBOSS's copy, sharpened with Apple's copy"
+  };
   function artSourceText(info) {
     if (!info || !info.art) return "Artwork: none found (logo)";
-    if (info.own) return "Artwork: your RadioBOSS file";
+    if (info.own) return "Artwork: " + (OWN_SRC[info.ownSrc] || "the station's own cover");
     if (info.artistPhoto) return "Artwork: " + info.source + " (artist photo)";
     return "Artwork: " + info.source + (info.source === "Deezer" ? " (album cover)" : "");
   }
@@ -600,7 +609,7 @@
     // Following HLS (behind live): the history knows this song's own cover, if it has one.
     if (syncedWall() !== null) {
       var e = historyEntry(t);
-      if (e) return Promise.resolve(e.v ? { art: ownCoverUrl(e.v), thumb: ownCoverUrl(e.v), url: "", source: "", own: true } : null);
+      if (e) return Promise.resolve(e.v ? { art: ownCoverUrl(e.v), thumb: ownCoverUrl(e.v), url: "", source: "", own: true, ownSrc: e.src || "" } : null);
     }
     if (!cfg.coverUrl || blocked(cfg.coverUrl)) return Promise.resolve(null);
     var tries = 0;
@@ -611,7 +620,7 @@
           if (j && j.title === t) {
             if (!j.v) return null; // this song has no embedded artwork
             var url = ownCoverUrl(j.v); // covers/<v>.jpg: the same address the history uses
-            return { art: url, thumb: url, url: "", source: "", own: true };
+            return { art: url, thumb: url, url: "", source: "", own: true, ownSrc: j.src || "" };
           }
           if (++tries < 6 && t === lastTitle) return wait(2000).then(attempt);
           return null;
