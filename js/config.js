@@ -1,14 +1,8 @@
 /*
  * AvRack Radio — station settings. This is the only file you should need to edit.
  *
- * Streams
- *   Icecast KH on port 15850: mounts /high (256k AAC) and /mobile (64k AAC+).
- *   SHOUTcast DNAS v1.9.8: port 8000 (256k) and 8010 (64k). The stream lives at "/;"
- *   (without the ";" a browser gets the admin page instead of audio).
- *
- * The web player uses Icecast only. Icecast can be put behind https; SHOUTcast v1
- * can't, and an https page can't play an http stream. SHOUTcast is listed under
- * "Listen anywhere" as direct links for people using their own players.
+ * Streams (Icecast, over https): /high (256k AAC) and /mobile (64k AAC+).
+ * An https page can only play https streams.
  *
  * player.statusUrl gives "now playing" (Icecast status-json.xsl). If it can't be
  * read, the player reads the title from the stream itself.
@@ -34,8 +28,6 @@ window.AVRACK_CONFIG = {
   },
 
   // Direct links for VLC, foobar2000, phones, smart speakers: secure (https) only.
-  // Not listed but still running for old bookmarks and the Icecast directory:
-  // Icecast http :15850 and SHOUTcast :8000/; and :8010/;.
   directLinks: [
     {
       label: "Icecast",
