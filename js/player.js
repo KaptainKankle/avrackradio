@@ -298,10 +298,10 @@
   var OWN_SRC = {
     "file": "your song file",
     "folder": "your album folder",
-    "file+apple": "your song file, sharpened with Apple's copy",
-    "folder+apple": "your album folder, sharpened with Apple's copy",
-    "radioboss": "RadioBOSS's copy of your file",
-    "radioboss+apple": "RadioBOSS's copy, sharpened with Apple's copy"
+    "file+apple": "Apple Music",
+    "folder+apple": "Apple Music",
+    "radioboss": "RadioBOSS",
+    "radioboss+apple": "Apple Music"
   };
   function artSourceText(info) {
     if (!info || !info.art) return "Artwork: none found (logo)";
