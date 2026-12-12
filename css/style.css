@@ -308,6 +308,27 @@ body.np-full .install-hint { display: none; }
    Tap the cover (or the mini player) and the same player fills the screen. Close: the ⌄ button,
    swipe down, the phone's back gesture, or Escape. Only below 860px wide. */
 .np-expand, .np-close { display: none; }
+/* Stats view (#stats, js/stats.js): shown instead of the other sections, so the music keeps playing */
+.stats-view { display: none; }
+body.view-stats main > section:not(#stats) { display: none; }
+body.view-stats .stats-view { display: block; border-top: 0; padding-top: clamp(28px, 5vw, 56px); min-height: 70vh; }
+nav a.active { color: var(--text); background: rgba(255, 255, 255, .08); }
+.stats-summary { margin: -10px 0 22px; color: var(--faint); font-size: .9rem; }
+.top-artists { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 18px; }
+.ta { position: relative; min-width: 0; }
+.ta-pic { display: block; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #1b1b24; box-shadow: 0 0 0 1px var(--line); }
+.ta-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ta.no-img .ta-pic img { object-fit: contain; padding: 26%; opacity: .55; }
+.ta-rank { position: absolute; top: 8px; left: 8px; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px; display: grid; place-items: center;
+  font: 700 .9rem/1 var(--display); color: #fff; background: rgba(11, 11, 16, .72); backdrop-filter: blur(6px); }
+.ta:first-child .ta-rank { background: var(--grad); color: #111; }
+.ta-text { display: block; margin-top: 10px; }
+.ta-text strong { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ta-text span { color: var(--muted); font-size: .88rem; }
+@media (max-width: 640px) {
+  .top-artists { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+}
+
 @media (max-width: 860px), (max-height: 500px) {
   .cover { cursor: pointer; }
   .np-expand {
@@ -352,7 +373,7 @@ body.np-full .np-close svg { width: 24px; height: 24px; fill: none; stroke: curr
   .about-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  nav a:not([href="#listen"]):not([href="#recent"]) { display: none; }
+  nav a:not([href="#listen"]):not([href="#recent"]):not([href="#stats"]) { display: none; }
   nav a { padding: 8px 9px; }
   .wordmark span { display: none; }
   .recent { grid-template-columns: 1fr; }

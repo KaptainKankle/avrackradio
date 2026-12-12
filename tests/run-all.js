@@ -17,6 +17,7 @@ const suites = [
   ['lockfs.js', true, 'Phones: casting + full screen + long lock → page reloads and re-joins'],
   ['install.js', true, 'Phones: "Get the app" card (Android install, iPhone tip, when it must not show)'],
   ['share.js', true, 'Share button (phone share sheet, computer copies the link)'],
+  ['stats.js', true, 'Stats view: top artists today / this week, without stopping the music'],
 ];
 
 let pass = 0, fail = 0;

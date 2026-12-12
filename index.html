@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=63">
+  <link rel="stylesheet" href="css/style.css?v=64">
 </head>
 <body>
   <a class="skip" href="#listen">Skip to player</a>
@@ -37,6 +37,7 @@
       <nav aria-label="Main">
         <a href="#listen">Listen</a>
         <a href="#recent">Recently played</a>
+        <a href="#stats">Stats</a>
         <a href="#about">About</a>
         <a href="#contact" data-contact-nav>Contact</a>
       </nav>
@@ -127,6 +128,25 @@
       </div>
     </section>
 
+    <!-- Stats: its own view (avrackradio.com/#stats), shown instead of the other sections; js/stats.js -->
+    <section class="section stats-view" id="stats" data-stats aria-label="Stats">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <h2>Top artists</h2>
+            <p class="section-sub">The most-played artists on AvRack. Today starts fresh at midnight, the week every Sunday.</p>
+          </div>
+          <div class="quality" role="radiogroup" aria-label="Period">
+            <button type="button" role="radio" aria-checked="true" data-stats-tab="today">Today</button>
+            <button type="button" role="radio" aria-checked="false" data-stats-tab="week">This week</button>
+          </div>
+        </div>
+        <p class="stats-summary" data-stats-summary></p>
+        <ol class="top-artists" data-stats-list></ol>
+        <p class="empty" data-stats-empty hidden>Loading…</p>
+      </div>
+    </section>
+
     <!-- About -->
     <section class="section" id="about">
       <div class="wrap about-grid">
@@ -194,7 +214,8 @@
          style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
   <!-- Bump ?v= when these files change, so browsers don't mix old and new versions. -->
-  <script src="js/config.js?v=63"></script>
-  <script src="js/player.js?v=63"></script>
+  <script src="js/config.js?v=64"></script>
+  <script src="js/player.js?v=64"></script>
+  <script src="js/stats.js?v=64"></script>
 </body>
 </html>
