@@ -1145,7 +1145,10 @@
   var npFull = false, phoneMq = window.matchMedia ? window.matchMedia("(max-width: 860px), (max-height: 500px)") : null;
   // v57: on Android, also ask for real full screen (browser bars and status bar hidden), the owner's
   // Pixel showed the browser's bottom bar. iPhone Safari doesn't allow it for pages (only video).
-  var fsApi = !appleMobile && document.documentElement.requestFullscreen && document.exitFullscreen;
+  // v67: iPads too (iPadOS 16.4+ allows full screen for pages; iPads report as "MacIntel" with touch). iPhones still
+  // don't allow it for pages (only video), so they keep the page view; the Home Screen app has no browser bars.
+  var iPhone = /iP(hone|od)/.test(navigator.userAgent);
+  var fsApi = !iPhone && document.documentElement.requestFullscreen && document.exitFullscreen;
   function openFull() {
     if (npFull || !phoneMq || !phoneMq.matches) return;
     npFull = true;

@@ -349,13 +349,23 @@ body.np-full .site-header, body.np-full .mini { visibility: hidden; }
 body.np-full .hero {
   position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column;
-  padding: calc(64px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom));
+  padding: calc(16px + env(safe-area-inset-top)) 0 calc(74px + env(safe-area-inset-bottom));   /* v68: ⌄ at the bottom */
   background: radial-gradient(120% 70% at 50% 0%, #24242f, var(--bg) 62%);
   animation: np-up .28s ease;
 }
 @keyframes np-up { from { transform: translateY(5%); opacity: 0; } to { transform: none; opacity: 1; } }
-body.np-full .hero-grid { margin-block: auto; gap: 22px; }   /* centered, but never pushed under the ⌄ button */
-body.np-full .cover-wrap { width: min(78vw, 40vh); width: min(78vw, 40dvh); }   /* dvh = the height actually visible */
+/* v67: anchored at the top (centered, it sat far too low on tall phones in real full screen: the owner's Pixel 10 Pro
+   and FiiO M23). v68: the ⌄ close button moved to the bottom, so the player starts right under the camera */
+body.np-full .hero-grid { margin-block: 0 auto; gap: 22px; }
+/* as big as fits (v69: no 44%-of-height cap, it left a big gap on iPads): the width, and never so big that the controls below fall off a short screen
+   (~400 px go to the title, controls, HQ switch and the ⌄ button). dvh = the height actually visible */
+body.np-full .cover-wrap { width: min(86vw, calc(100vh - 450px)); width: min(86vw, calc(100dvh - 450px)); }
+body.np-full .status:empty { display: none; }   /* no reserved line for messages when there are none */
+/* short screens (FiiO M23, smaller iPhones): drop the "256 kbps AAC · Icecast" line (it's on the regular page) */
+@media (max-height: 720px) {
+  body.np-full .np-meta { display: none; }
+  body.np-full .cover-wrap { width: min(86vw, calc(100vh - 410px)); width: min(86vw, calc(100dvh - 410px)); }
+}
 body.np-full .np-links { display: none; }                     /* secondary: on the regular page */
 body.np-full .cover { cursor: default; }
 body.np-full .np-expand { display: none; }
@@ -363,7 +373,7 @@ body.np-full .np-label { margin-top: 18px; }
 body.np-full .np-title { font-size: clamp(1.6rem, 6.5vw, 2.3rem); }
 body.np-full .np-close {
   display: grid; place-items: center; position: fixed; z-index: 61;
-  top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   width: 56px; height: 38px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
   background: rgba(29, 29, 39, .85); color: var(--text);
 }

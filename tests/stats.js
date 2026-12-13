@@ -61,15 +61,19 @@ async function fakeStats(ctx, body) {
   });
   check('11 phone: opened at /#stats, Stats link in the menu, 2 columns that fit', ph.link && ph.n === 10 && ph.twoCols && ph.fits, JSON.stringify(ph));
   await p.tap('[data-menu-btn]'); await p.waitForTimeout(200);
-  await p.screenshot({ path: __dirname + '/out/stats-phone.png', fullPage: true });
   // the mini player's art opens the full-screen player OVER Stats (the bug: it showed an empty screen); ⌄ returns to Stats
   await p.evaluate(() => window.scrollTo(0, 400)); await p.waitForTimeout(400);
-  await p.tap('[data-mini-art]'); await p.waitForTimeout(700);
-  const fs = await p.evaluate(() => { const h = document.getElementById('listen').getBoundingClientRect(); const t = document.querySelector('[data-np-title]').getBoundingClientRect(); return document.body.classList.contains('np-full') && h.height >= innerHeight - 2 && t.height > 0 && t.top >= 0 && t.bottom <= innerHeight; });
+  // wait until the play bar has slid fully onto the screen (it animates in), then tap its cover
+  const miniIn = await p.waitForFunction(() => { const r = document.querySelector('[data-mini-art]').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; }, null, { timeout: 8000 }).then(() => true, () => false);
+  const miniState = await p.evaluate(() => { const m = document.querySelector('[data-mini]'), r = document.querySelector('[data-mini-art]').getBoundingClientRect(); return 'show=' + m.classList.contains('show') + ' art top ' + Math.round(r.top) + '/' + innerHeight; });
+  if (miniIn) { await p.tap('[data-mini-art]').catch(() => {}); await p.waitForTimeout(700); }
+  const fs = miniIn && await p.evaluate(() => { const h = document.getElementById('listen').getBoundingClientRect(); const t = document.querySelector('[data-np-title]').getBoundingClientRect(); return document.body.classList.contains('np-full') && h.height >= innerHeight - 2 && t.height > 0 && t.top >= 0 && t.bottom <= innerHeight; });
   await p.screenshot({ path: __dirname + '/out/stats-phone-full.png' });
-  await p.tap('[data-np-close]'); await p.waitForTimeout(700);
+  if (fs) { await p.tap('[data-np-close]').catch(() => {}); await p.waitForTimeout(700); }
   const back = await p.evaluate(() => !document.body.classList.contains('np-full') && document.body.classList.contains('view-stats') && document.getElementById('stats').getBoundingClientRect().height > 0 && document.getElementById('listen').getBoundingClientRect().height === 0 && location.hash === '#stats');
-  check('11b phone: mini player art in Stats opens the full-screen player; closing it returns to Stats', fs && back, 'full ' + fs + ', back ' + back);
+  check('11b phone: mini player art in Stats opens the full-screen player; closing it returns to Stats', fs && back, 'full ' + fs + ', back ' + back + ', play bar ' + miniState);
+  // (a full-page screenshot briefly resizes the window: taken last, so it can't disturb the taps above)
+  await p.screenshot({ path: __dirname + '/out/stats-phone.png', fullPage: true });
   await ctx.close();
 
   // stats.json can't be loaded
