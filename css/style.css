@@ -81,6 +81,7 @@ button { touch-action: manipulation; }
 nav { display: flex; gap: 4px; }
 nav a { text-decoration: none; color: var(--muted); font-size: .92rem; font-weight: 500; padding: 8px 12px; border-radius: 999px; transition: color .2s, background .2s; }
 nav a:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
+.menu-btn { display: none; }
 
 /* ---------- hero ---------- */
 .hero { padding: clamp(32px, 7vw, 88px) 0 clamp(40px, 6vw, 72px); }
@@ -325,6 +326,9 @@ nav a.active { color: var(--text); background: rgba(255, 255, 255, .08); }
 .ta-text { display: block; margin-top: 10px; }
 .ta-text strong { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ta-text span { color: var(--muted); font-size: .88rem; }
+.stats-more { margin: 30px 0 0; font-size: .9rem; }
+.stats-more a { color: var(--accent-2); text-decoration: none; }
+.stats-more a:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .top-artists { grid-template-columns: repeat(2, 1fr); gap: 14px; }
 }
@@ -373,8 +377,19 @@ body.np-full .np-close svg { width: 24px; height: 24px; fill: none; stroke: curr
   .about-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  nav a:not([href="#listen"]):not([href="#recent"]):not([href="#stats"]) { display: none; }
-  nav a { padding: 8px 9px; }
+  /* Phone menu (js/nav.js): a ☰ button; the links drop down below the header */
+  .menu-btn { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 12px;
+    background: transparent; color: var(--text); cursor: pointer; }
+  .menu-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .menu-btn .i-close, .site-header.menu-open .menu-btn .i-menu { display: none; }
+  .site-header.menu-open .menu-btn .i-close { display: block; }
+  .site-header.menu-open .menu-btn { background: rgba(255, 255, 255, .08); }
+  nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 2px;
+    padding: 8px 12px 14px; background: var(--bg); border-bottom: 1px solid var(--line);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+  .site-header.menu-open nav { display: flex; }
+  nav a { display: block; padding: 13px 14px; font-size: 1.02rem; color: var(--text); border-radius: 12px; }
+  nav a[hidden] { display: none; }
   .wordmark span { display: none; }
   .recent { grid-template-columns: 1fr; }
   .stats li { padding: 16px 8px; }

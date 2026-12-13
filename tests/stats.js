@@ -53,12 +53,14 @@ async function fakeStats(ctx, body) {
   p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
   await p.goto(url + '?n=' + Date.now() + '#stats', { waitUntil: 'networkidle' }).catch(() => {});
   await p.waitForTimeout(1200);
+  await p.tap('[data-menu-btn]'); await p.waitForTimeout(300);   // phones: the links are in the ☰ menu
   const ph = await p.evaluate(() => {
     const link = document.querySelector('nav a[href="#stats"]').getBoundingClientRect();
     const lis = [...document.querySelectorAll('[data-stats-list] li')].map(l => l.getBoundingClientRect());
     return { link: link.width > 0 && link.right <= innerWidth, n: lis.length, twoCols: lis.length > 1 && Math.abs(lis[0].top - lis[1].top) < 2, fits: lis.every(r => r.right <= innerWidth + 1) };
   });
-  check('11 phone: opened at /#stats, Stats link on screen, 2 columns that fit', ph.link && ph.n === 10 && ph.twoCols && ph.fits, JSON.stringify(ph));
+  check('11 phone: opened at /#stats, Stats link in the menu, 2 columns that fit', ph.link && ph.n === 10 && ph.twoCols && ph.fits, JSON.stringify(ph));
+  await p.tap('[data-menu-btn]'); await p.waitForTimeout(200);
   await p.screenshot({ path: __dirname + '/out/stats-phone.png', fullPage: true });
   await ctx.close();
 
@@ -72,7 +74,15 @@ async function fakeStats(ctx, body) {
   check('12 stats unavailable: a friendly message, no errors', /couldn't be loaded/.test(msg) && await vis('[data-stats-empty]'), msg);
   await ctx.close();
 
-  check('13 no page errors', errs.length === 0, errs.join('; '));
+  ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });
+  await fakeStats(ctx, fake);
+  p = await ctx.newPage();
+  await p.goto(url + '?n=' + Date.now() + '#stats', { waitUntil: 'networkidle' }).catch(() => {});
+  const lb = await p.evaluate(() => { const a = document.querySelector('.stats-more a'); return a && a.getBoundingClientRect().height > 0 ? a.href + ' ' + a.target : null; });
+  check('13 ListenBrainz link to the station profile, opens in a new tab', lb === 'https://listenbrainz.org/user/avrackradio/ _blank', lb);
+  await ctx.close();
+
+  check('14 no page errors', errs.length === 0, errs.join('; '));
   console.log(results.join('\n'));
   await b.close();
 })();

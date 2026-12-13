@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=64">
+  <link rel="stylesheet" href="css/style.css?v=65">
 </head>
 <body>
   <a class="skip" href="#listen">Skip to player</a>
@@ -34,13 +34,18 @@
         <img src="assets/logo.svg" alt="" width="34" height="34">
         <span class="wordmark">AvRack<span>Radio</span></span>
       </a>
-      <nav aria-label="Main">
+      <nav aria-label="Main" id="site-nav">
         <a href="#listen">Listen</a>
         <a href="#recent">Recently played</a>
         <a href="#stats">Stats</a>
         <a href="#about">About</a>
         <a href="#contact" data-contact-nav>Contact</a>
       </nav>
+      <!-- Phones: the links above as a drop-down (js/nav.js) -->
+      <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-nav" data-menu-btn>
+        <svg class="i-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="i-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </div>
   </header>
 
@@ -144,6 +149,7 @@
         <p class="stats-summary" data-stats-summary></p>
         <ol class="top-artists" data-stats-list></ol>
         <p class="empty" data-stats-empty hidden>Loading…</p>
+        <p class="stats-more"><a href="https://listenbrainz.org/user/avrackradio/" target="_blank" rel="noopener">Every song the station plays, with charts by week, month and year, on ListenBrainz →</a></p>
       </div>
     </section>
 
@@ -214,8 +220,9 @@
          style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
   <!-- Bump ?v= when these files change, so browsers don't mix old and new versions. -->
-  <script src="js/config.js?v=64"></script>
-  <script src="js/player.js?v=64"></script>
-  <script src="js/stats.js?v=64"></script>
+  <script src="js/config.js?v=65"></script>
+  <script src="js/player.js?v=65"></script>
+  <script src="js/stats.js?v=65"></script>
+  <script src="js/nav.js?v=65"></script>
 </body>
 </html>
