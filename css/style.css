@@ -312,6 +312,7 @@ body.np-full .install-hint { display: none; }
 /* Stats view (#stats, js/stats.js): shown instead of the other sections, so the music keeps playing */
 .stats-view { display: none; }
 body.view-stats main > section:not(#stats) { display: none; }
+body.view-stats.np-full #listen { display: flex; }   /* the full-screen player opened from Stats (mini player tap) */
 body.view-stats .stats-view { display: block; border-top: 0; padding-top: clamp(28px, 5vw, 56px); min-height: 70vh; }
 nav a.active { color: var(--text); background: rgba(255, 255, 255, .08); }
 .stats-summary { margin: -10px 0 22px; color: var(--faint); font-size: .9rem; }

@@ -62,6 +62,14 @@ async function fakeStats(ctx, body) {
   check('11 phone: opened at /#stats, Stats link in the menu, 2 columns that fit', ph.link && ph.n === 10 && ph.twoCols && ph.fits, JSON.stringify(ph));
   await p.tap('[data-menu-btn]'); await p.waitForTimeout(200);
   await p.screenshot({ path: __dirname + '/out/stats-phone.png', fullPage: true });
+  // the mini player's art opens the full-screen player OVER Stats (the bug: it showed an empty screen); ⌄ returns to Stats
+  await p.evaluate(() => window.scrollTo(0, 400)); await p.waitForTimeout(400);
+  await p.tap('[data-mini-art]'); await p.waitForTimeout(700);
+  const fs = await p.evaluate(() => { const h = document.getElementById('listen').getBoundingClientRect(); const t = document.querySelector('[data-np-title]').getBoundingClientRect(); return document.body.classList.contains('np-full') && h.height >= innerHeight - 2 && t.height > 0 && t.top >= 0 && t.bottom <= innerHeight; });
+  await p.screenshot({ path: __dirname + '/out/stats-phone-full.png' });
+  await p.tap('[data-np-close]'); await p.waitForTimeout(700);
+  const back = await p.evaluate(() => !document.body.classList.contains('np-full') && document.body.classList.contains('view-stats') && document.getElementById('stats').getBoundingClientRect().height > 0 && document.getElementById('listen').getBoundingClientRect().height === 0 && location.hash === '#stats');
+  check('11b phone: mini player art in Stats opens the full-screen player; closing it returns to Stats', fs && back, 'full ' + fs + ', back ' + back);
   await ctx.close();
 
   // stats.json can't be loaded
