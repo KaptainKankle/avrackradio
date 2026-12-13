@@ -1156,7 +1156,7 @@
   var iPhone = /iP(hone|od)/.test(navigator.userAgent);
   var fsApi = !iPhone && document.documentElement.requestFullscreen && document.exitFullscreen;
   function openFull() {
-    if (npFull || !phoneMq || !phoneMq.matches) return;
+    if (npFull || !phoneMq || !phoneMq.matches || POPOUT) return;   // the computer's player window is small, not a phone
     npFull = true;
     body.classList.add("np-full");
     try { history.pushState({ npFull: true }, ""); } catch (e) { /* fine without */ }
@@ -1210,6 +1210,149 @@
     });
   })();
 
+  /* ================= one player at a time (v77) ================= */
+  // The site can now be open in more than one window (the pop-out player window, other tabs).
+  // When one starts playing, any other that's playing stops, so the radio is never heard twice.
+  var POPOUT = /[?&]popout\b/.test(location.search);
+  var bc = null, myId = Math.random().toString(36).slice(2);
+  try { bc = new BroadcastChannel("avrack-player"); } catch (e) { /* old browser: no coordination */ }
+  if (bc) {
+    bc.onmessage = function (e) {
+      var m = e.data || {};
+      if (m.type === "playing" && m.from !== myId && wantPlaying && !casting && !tvMode) {
+        stop();
+        setStatus(m.popout ? "Now playing in the player window." : "Now playing in another window.");
+      }
+    };
+    audio.addEventListener("playing", function () { try { bc.postMessage({ type: "playing", from: myId, popout: POPOUT }); } catch (e) { } });
+  }
+
+  /* ================= pop out (computers only, v77) ================= */
+  // A "Pop out" button (computers only: never phones, iPhones or iPads) with up to three choices:
+  //  1. Floating player: a small always-on-top window (Chrome/Edge "Document Picture-in-Picture").
+  //     It shows this page's player (cover, song, play/stop, volume); the music keeps playing in this
+  //     tab, so closing the tab closes it too.
+  //  2. Player window: this site in a small window of its own (?popout), playing the radio itself, so
+  //     this tab (or the whole browser window) can be closed. Any browser.
+  //  3. Install the AvRack app: the browser's own install, when it offers one (Chrome/Edge); on a Mac in
+  //     Safari, a tip (File > Add to Dock). Its own window and taskbar/dock icon.
+  if (POPOUT) body.classList.add("popout");
+  (function () {
+    var btn = $("[data-popout]");
+    // a computer: a mouse or trackpad, not Android/iPhone/iPad (by input, not width: a narrow window still counts)
+    var desktop = !appleMobile && !/Android|Mobi/i.test(navigator.userAgent) &&
+      !!window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (!btn || !desktop) return;
+    var standalone = !!window.matchMedia && matchMedia("(display-mode: standalone)").matches;
+    var macSafari = /Apple/.test(navigator.vendor || "") && /Macintosh/.test(navigator.userAgent) && !window.chrome;
+    var canFloat = "documentPictureInPicture" in window;
+    var deferred = null, menu = null, pipWin = null;
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; });
+    window.addEventListener("appinstalled", function () { deferred = null; });
+    function hasChoices() { return canFloat || !POPOUT || (!standalone && (deferred || macSafari)); }
+    btn.hidden = !hasChoices();
+
+    function item(cls, title, text) {
+      return '<button type="button" role="menuitem" class="po-item ' + cls + '"><strong>' + title + '</strong><span>' + text + '</span></button>';
+    }
+    function closeMenu() {
+      if (!menu) return;
+      menu.remove(); menu = null; btn.setAttribute("aria-expanded", "false");
+      document.removeEventListener("click", outside, true); document.removeEventListener("keydown", esc);
+    }
+    function outside(e) { if (menu && !menu.contains(e.target) && !btn.contains(e.target)) closeMenu(); }
+    function esc(e) { if (e.key === "Escape") { closeMenu(); btn.focus(); } }
+    function openMenu() {
+      menu = document.createElement("div");
+      menu.className = "popout-menu"; menu.setAttribute("role", "menu"); menu.setAttribute("data-popout-menu", "");
+      var html = "";
+      if (canFloat) html += item("po-float", "Floating player", "A mini player that stays on top of your other windows. Keep this tab open.");
+      if (!POPOUT) html += item("po-window", "Player window", "A small window of its own. You can close this tab and keep listening.");
+      if (!standalone && deferred) html += item("po-install", "Install the AvRack app", "Its own app window and icon, no browser needed.");
+      else if (!standalone && macSafari) html += '<div class="po-item po-tip"><strong>Get the AvRack app</strong><span>In Safari: File &rsaquo; Add to Dock.</span></div>';
+      menu.innerHTML = html;
+      var r = btn.getBoundingClientRect();
+      menu.style.top = Math.round(r.bottom + window.scrollY + 8) + "px";
+      menu.style.left = Math.round(Math.max(12, Math.min(r.left + window.scrollX - 120, document.documentElement.clientWidth - 312))) + "px";
+      document.body.appendChild(menu);
+      // no room below (e.g. in the small player window): open upward
+      if (r.bottom + 8 + menu.offsetHeight > window.innerHeight && r.top - 8 - menu.offsetHeight > 0) {
+        menu.style.top = Math.round(r.top + window.scrollY - 8 - menu.offsetHeight) + "px";
+      }
+      btn.setAttribute("aria-expanded", "true");
+      var f = menu.querySelector(".po-float"), w = menu.querySelector(".po-window"), i = menu.querySelector(".po-install");
+      if (f) f.addEventListener("click", function () { closeMenu(); openFloat(); });
+      if (w) w.addEventListener("click", function () { closeMenu(); openWindow(); });
+      if (i) i.addEventListener("click", function () {
+        closeMenu();
+        if (!deferred) return;
+        deferred.prompt(); deferred = null; btn.hidden = !hasChoices();
+      });
+      setTimeout(function () { document.addEventListener("click", outside, true); document.addEventListener("keydown", esc); }, 0);
+      var first = menu.querySelector("button"); if (first) first.focus();
+    }
+    btn.addEventListener("click", function () { if (menu) closeMenu(); else openMenu(); });
+
+    // 2. Player window. Playing here → the new window starts itself (if the browser lets it) and this
+    //    tab stops when it does ("one player at a time" above).
+    function openWindow() {
+      var u = new URL(location.href);
+      u.search = "?popout" + (wantPlaying ? "&autoplay" : ""); u.hash = "";
+      var win = window.open(u.href, "avrack-player", "popup,width=380,height=640");
+      if (win) { try { win.focus(); } catch (e) { } setStatus(wantPlaying ? "Opening the player window…" : ""); }
+      else setStatus("Your browser blocked the player window. Allow pop-ups for this site and try again.", "warn");
+    }
+
+    // 1. Floating player.
+    function openFloat() {
+      if (pipWin) { try { pipWin.focus(); } catch (e) { } return; }
+      documentPictureInPicture.requestWindow({ width: 300, height: 400 }).then(function (w) {
+        pipWin = w;
+        var d = w.document;
+        $$('link[rel="stylesheet"]').forEach(function (l) { var c = d.createElement("link"); c.rel = "stylesheet"; c.href = l.href; d.head.appendChild(c); });
+        d.title = cfg.stationName || "AvRack Radio";
+        d.body.className = "pip";
+        d.body.innerHTML =
+          '<div class="pip-player">' +
+            '<div class="pip-art"><img alt="" data-pip-art></div>' +
+            '<div class="pip-info"><div class="pip-title" data-pip-title></div><div class="pip-artist" data-pip-artist></div></div>' +
+            '<div class="pip-controls">' +
+              '<button class="play small" type="button" data-pip-play aria-label="Play">' + playBtns[0].innerHTML + '</button>' +
+              '<button class="icon-btn" type="button" data-pip-mute aria-label="Mute">' + el.mute.innerHTML + '</button>' +
+              '<input type="range" min="0" max="100" data-pip-vol aria-label="Volume">' +
+            '</div>' +
+          '</div>';
+        var q = function (s) { return d.querySelector(s); };
+        var art = q("[data-pip-art]"), ttl = q("[data-pip-title]"), art2 = q("[data-pip-artist]"), vol = q("[data-pip-vol]");
+        q("[data-pip-play]").addEventListener("click", toggle);
+        q("[data-pip-mute]").addEventListener("click", function () { el.mute.click(); });
+        vol.addEventListener("input", function () { el.vol.value = vol.value; el.vol.dispatchEvent(new Event("input")); });
+        d.addEventListener("keydown", function (e) { if (e.code === "Space" && !e.target.closest("input, button")) { e.preventDefault(); toggle(); } });
+        function sync() {
+          d.body.className = "pip" + ["is-playing", "is-loading", "is-muted"].filter(function (c) { return body.classList.contains(c); }).map(function (c) { return " " + c; }).join("");
+          var src = !el.cover.hidden && el.cover.src ? el.cover.src : new URL(LOGO, location.href).href;
+          if (art.src !== src) art.src = src;
+          art.parentNode.classList.toggle("logo", el.cover.hidden);
+          ttl.textContent = el.title.textContent; art2.textContent = el.artist.textContent;
+          if (d.activeElement !== vol) { vol.value = el.vol.value; vol.style.setProperty("--fill", el.vol.value + "%"); }
+          var label = playBtns[0].getAttribute("aria-label"); q("[data-pip-play]").setAttribute("aria-label", label);
+        }
+        var mo = new MutationObserver(sync);
+        mo.observe(body, { attributes: true, attributeFilter: ["class"] });
+        [el.title, el.artist].forEach(function (n) { mo.observe(n, { childList: true, characterData: true, subtree: true }); });
+        mo.observe(el.cover, { attributes: true, attributeFilter: ["src", "hidden"] });
+        mo.observe(el.vol, { attributes: true });
+        el.vol.addEventListener("input", sync);
+        sync();
+        body.classList.add("pip-open");
+        w.addEventListener("pagehide", function () { mo.disconnect(); el.vol.removeEventListener("input", sync); pipWin = null; body.classList.remove("pip-open"); });
+      }).catch(function () { setStatus("The floating player couldn't open here. Try “Player window”.", "warn"); });
+    }
+  })();
+  // The player window was opened while music played in the other tab: start here (the other tab stops
+  // when this one plays). If the browser won't start sound without a click, the Play button is there.
+  if (POPOUT && /[?&]autoplay\b/.test(location.search)) setTimeout(function () { if (!wantPlaying) { retried = false; start(); } }, 300);
+
   /* ================= "Get the app" hint (phones) ================= */
   // Android/Chrome: the site is installable (manifest), so Chrome hands us an install prompt; we
   // show our own small card with an Install button. iPhone: no install button is allowed, so the
@@ -1221,7 +1364,7 @@
     var testNow = /[?&]installhint\b/.test(location.search);
     function dismissedRecently() { try { var t = +(localStorage.getItem(KEY) || 0); return t === -1 || Date.now() - t < DAYS30; } catch (e) { return false; } }
     function remember(v) { try { localStorage.setItem(KEY, String(v)); } catch (e) { /* fine */ } }
-    if (standalone || (!testNow && dismissedRecently()) || !phoneMq || !phoneMq.matches) return;
+    if (POPOUT || standalone || (!testNow && dismissedRecently()) || !phoneMq || !phoneMq.matches) return;
 
     var deferred = null, card = null, shown = false, ready = false;
     window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; maybeShow(); });

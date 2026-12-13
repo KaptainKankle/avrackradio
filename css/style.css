@@ -423,3 +423,47 @@ body.np-full .np-close svg { width: 24px; height: 24px; fill: none; stroke: curr
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* ---------- pop out (computers only, v77) ---------- */
+.popout-menu {
+  position: absolute; z-index: 80; width: 300px; padding: 6px;
+  background: #17171f; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, .5);
+  animation: np-up .16s ease;
+}
+.po-item { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.po-item:hover, .po-item:focus-visible { background: rgba(255, 255, 255, .06); }
+.po-item strong { display: block; font-weight: 600; font-size: .95rem; }
+.po-item span { display: block; margin-top: 2px; color: var(--muted); font-size: .84rem; line-height: 1.35; }
+.po-tip { cursor: default; }
+.po-tip:hover { background: none; }
+body.pip-open [data-popout] { color: var(--accent-2); }
+
+/* The player window (?popout): just the player, sized for a small window */
+body.popout .site-header, body.popout main > section:not(#listen), body.popout .site-footer, body.popout .mini,
+body.popout .np-links, body.popout .np-expand { display: none !important; }
+body.popout .hero { padding: 20px 0 24px; min-height: 100vh; display: flex; align-items: center; }
+body.popout .hero-grid { grid-template-columns: 1fr; gap: 18px; width: 100%; }
+body.popout .cover-wrap { width: min(300px, 82vw, calc(100vh - 350px)); min-width: 140px; margin-inline: auto; }
+body.popout .cover { cursor: default; }
+body.popout .hero-info { text-align: center; }
+body.popout .live-row, body.popout .controls { justify-content: center; }
+body.popout .np-title { font-size: clamp(1.3rem, 6vw, 1.8rem); }
+body.popout .np-meta, body.popout .status:empty { display: none; }
+body.popout .status { position: fixed; left: 12px; right: 12px; bottom: 8px; margin: 0; text-align: center; }   /* a message never pushes the player off a small window */
+body.popout .controls { gap: 10px 12px; }
+body.popout .play { width: 64px; height: 64px; }
+body.popout .play svg { width: 26px; height: 26px; }
+body.popout .volume input[type="range"] { width: 96px; }
+
+/* The floating player (Document Picture-in-Picture window) */
+body.pip { margin: 0; min-height: 100vh; background: radial-gradient(120% 70% at 50% 0%, #24242f, var(--bg) 62%); overflow: hidden; }
+.pip-player { display: flex; flex-direction: column; height: 100vh; padding: 14px; gap: 10px; box-sizing: border-box; }
+.pip-art { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.pip-art img { max-width: 100%; max-height: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, .45); }
+.pip-art.logo img { width: 45%; box-shadow: none; }
+.pip-info { text-align: center; min-width: 0; }
+.pip-title, .pip-artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pip-title { font-family: var(--display); font-weight: 600; font-size: 1.1rem; }
+.pip-artist { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+.pip-controls { display: flex; align-items: center; gap: 8px; }
+.pip-controls input[type="range"] { flex: 1; min-width: 0; }
