@@ -271,6 +271,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
   transform: translateY(110%); transition: transform .3s ease;
 }
 .mini.show { transform: none; }
+body.view-stats .mini { transform: none; }   /* in Stats the player is hidden: the play bar always shows (not left to the scroll watcher) */
 .mini-inner { display: flex; align-items: center; gap: 12px; }
 .mini-art { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; background: var(--surface-2); }
 .mini-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
@@ -357,6 +358,10 @@ body.np-full .hero {
 /* v67: anchored at the top (centered, it sat far too low on tall phones in real full screen: the owner's Pixel 10 Pro
    and FiiO M23). v68: the ⌄ close button moved to the bottom, so the player starts right under the camera */
 body.np-full .hero-grid { margin-block: 0 auto; gap: 22px; }
+/* v71: on tall screens the spare height goes BETWEEN the cover (top) and the title + controls (down by the ⌄ button),
+   like music apps, instead of all at the bottom. Short screens have none to spare and look the same. */
+body.np-full .hero-grid { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-between; }
+body.np-full .hero-grid > * { flex: none; }
 /* as big as fits (v69: no 44%-of-height cap, it left a big gap on iPads): the width, and never so big that the controls below fall off a short screen
    (~400 px go to the title, controls, HQ switch and the ⌄ button). dvh = the height actually visible */
 body.np-full .cover-wrap { width: min(86vw, calc(100vh - 450px)); width: min(86vw, calc(100dvh - 450px)); }

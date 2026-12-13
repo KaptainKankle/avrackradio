@@ -246,7 +246,9 @@
         el.apple.hidden = false;
       }
       return ready(info);
-    }).then(function (info) { if (!ownShown) show(info); });
+    // v76: show Apple/Deezer only once the station has answered (it may still be looking the song up on
+    // MusicBrainz), so the original release's cover isn't preceded by a compilation's for a few seconds.
+    }).then(function (info) { return own.then(function () { if (!ownShown) show(info); }); });
     // Nothing anywhere: show the logo rather than the previous song's cover.
     Promise.all([own, found]).then(function () { if (t === lastTitle && !anyShown) applyArt(null); });
   }
@@ -301,7 +303,8 @@
     "file+apple": "Apple Music",
     "folder+apple": "Apple Music",
     "radioboss": "RadioBOSS",
-    "radioboss+apple": "Apple Music"
+    "radioboss+apple": "Apple Music",
+    "musicbrainz": "MusicBrainz (the original release)"
   };
   function artSourceText(info) {
     if (!info || !info.art) return "Artwork: none found (logo)";
@@ -612,13 +615,16 @@
       if (e) return Promise.resolve(e.v ? { art: ownCoverUrl(e.v), thumb: ownCoverUrl(e.v), url: "", source: "", own: true, ownSrc: e.src || "" } : null);
     }
     if (!cfg.coverUrl || blocked(cfg.coverUrl)) return Promise.resolve(null);
-    var tries = 0;
+    var tries = 0, waits = 0;
     function attempt() {
       return fetch(withParam(cfg.coverUrl, "n", Date.now()), { cache: "no-store" })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (j) {
           if (j && j.title === t) {
-            if (!j.v) return null; // this song has no embedded artwork
+            // "pending": no cover of its own, the music PC is looking it up on MusicBrainz (a few seconds,
+            // up to ~15 when MusicBrainz is busy): wait for that before falling back to Apple/Deezer.
+            if (!j.v && j.pending && ++waits <= 9 && t === lastTitle) return wait(2000).then(attempt);
+            if (!j.v) return null; // this song has no cover of its own
             var url = ownCoverUrl(j.v); // covers/<v>.jpg: the same address the history uses
             return { art: url, thumb: url, url: "", source: "", own: true, ownSrc: j.src || "" };
           }
