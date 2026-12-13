@@ -89,7 +89,10 @@
     if (useHls) { resetAnchor(); readPlaylist(s.url); } // same playlist the player is loading now
     var p = audio.play();
     if (p && p.catch) p.catch(function (err) {
-      if (err && err.name === "NotAllowedError") { stop(); setStatus("Press play to start."); }
+      if (err && err.name === "NotAllowedError") {
+        stop(); setStatus("Press play to start.");
+        if (POPOUT && /[?&]autoplay\b/.test(location.search)) offerHandoff();   // the player window couldn't take over by itself
+      }
       // Other errors arrive through the "error" event.
     });
     connectTimer = setTimeout(function () { if (audio.paused || audio.readyState < 3) onError(); }, 12000);
@@ -1349,6 +1352,19 @@
       }).catch(function () { setStatus("The floating player couldn't open here. Try “Player window”.", "warn"); });
     }
   })();
+  // Browsers don't let a new window start sound until it's clicked once (Safari always, Chrome usually): the
+  // window then shows one big "Continue listening here" button. The tab keeps playing until it's pressed, then
+  // stops ("one player at a time"), so there's no silence in between.
+  function offerHandoff() {
+    if ($("[data-handoff]")) return;
+    var o = document.createElement("div");
+    o.className = "handoff"; o.setAttribute("data-handoff", "");
+    o.innerHTML = '<button type="button" class="handoff-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Continue listening here</button>' +
+      '<p>Your browser needs one click to start the sound in this window. The other tab keeps playing until then.</p>';
+    o.querySelector("button").addEventListener("click", function () { o.remove(); retried = false; setStatus(""); start(); });
+    document.body.appendChild(o);
+    o.querySelector("button").focus();
+  }
   // The player window was opened while music played in the other tab: start here (the other tab stops
   // when this one plays). If the browser won't start sound without a click, the Play button is there.
   if (POPOUT && /[?&]autoplay\b/.test(location.search)) setTimeout(function () { if (!wantPlaying) { retried = false; start(); } }, 300);

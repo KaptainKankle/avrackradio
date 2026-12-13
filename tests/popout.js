@@ -71,11 +71,58 @@ function check(name, ok, detail) { results.push((ok ? 'PASS ' : 'FAIL ') + name 
   await pop.waitForTimeout(1000);
   check('15 another tab starts: the player window stops', !(await pop.evaluate(() => document.body.classList.contains('is-playing'))));
   // fits small windows without scrolling
+  // with a very long title too (it must stay on one line)
+  await pop.evaluate(() => { const t = document.querySelector('[data-np-title]'); t.textContent = 'A Very Long Song Title That Would Wrap Onto Two Or Three Lines (Extended Live Version)'; });
   const fits = [];
   for (const h of [520, 640, 900]) { await pop.setViewportSize({ width: 380, height: h }); await pop.waitForTimeout(800);
     fits.push(h + ':' + (await pop.evaluate(() => document.documentElement.scrollHeight - innerHeight)));}
   check('16 player window fits 380 px wide, 520-900 tall, no scrolling', fits.every(x => x.endsWith(':0')), fits.join(' '));
   check('17 no page errors', errs.length === 0, errs.join('; '));
-  console.log(results.join('\n'));
   await b.close();
+
+  // Hand-off. Chrome (real autoplay rules, user-gesture-required): the window opened by the click may start
+  // sound itself, so it takes over at once. Safari won't: simulated here by making the window's first play() fail
+  // like Safari's does; the window must then show "Continue listening here" while the tab keeps playing.
+  const b2 = await chromium.launch({ executablePath: process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true,
+    args: ['--disable-gpu', '--mute-audio', '--autoplay-policy=user-gesture-required'] });
+  async function handoff(block) {
+    const c = await b2.newContext({ viewport: { width: 1280, height: 860 } });
+    if (block) await c.addInitScript(() => {
+      // Safari's rule, in the player window only: no sound until the window has been clicked
+      const orig = HTMLMediaElement.prototype.play; let clicked = false;
+      addEventListener('click', e => { if (e.isTrusted) clicked = true; }, true);
+      HTMLMediaElement.prototype.play = function () {
+        if (!/[?&]popout\b/.test(location.search) || clicked) return orig.call(this);
+        return Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+      }; });
+    const t = await c.newPage(); await t.goto(url + '?n=' + Date.now(), { waitUntil: 'domcontentloaded' }); await t.waitForTimeout(1200);
+    await t.click('[data-play]'); await t.waitForFunction(() => document.body.classList.contains('is-playing'), null, { timeout: 15000 }).catch(() => {});
+    await t.click('[data-popout]'); await t.waitForTimeout(200);
+    const [w] = await Promise.all([c.waitForEvent('page'), t.click('.po-window')]);
+    await w.waitForURL(/[?&]popout\b/, { timeout: 15000 }).catch(() => {});
+    return { c, t, w };
+  }
+  let h = await handoff(false);
+  await h.w.waitForFunction(() => document.body.classList.contains('is-playing'), null, { timeout: 15000 }).catch(() => {}); await h.t.waitForTimeout(1000);
+  const auto = await h.w.evaluate(() => document.body.classList.contains('is-playing') && !document.querySelector('[data-handoff]'));
+  const autoTab = await h.t.evaluate(() => !document.body.classList.contains('is-playing'));
+  check('18 Chrome rules: the player window takes over by itself, the tab stops', auto && autoTab, 'window ' + auto + ', tab stopped ' + autoTab);
+  await h.c.close();
+  h = await handoff(true);
+  await h.w.waitForSelector('[data-handoff]', { timeout: 8000 }).catch(() => {});
+  const shown = await h.w.isVisible('[data-handoff]');
+  const tabStill = await h.t.evaluate(() => document.body.classList.contains('is-playing'));
+  check('19 blocked (as Safari does): "Continue listening here" shown, the tab keeps playing', shown && tabStill, 'button ' + shown + ', tab playing ' + tabStill);
+  if (shown) await h.w.click('.handoff-btn');
+  await h.w.waitForFunction(() => document.body.classList.contains('is-playing'), null, { timeout: 15000 }).catch(() => {}); await h.t.waitForTimeout(1000);
+  const took = await h.w.evaluate(() => document.body.classList.contains('is-playing') && !document.querySelector('[data-handoff]'));
+  const tabOff = await h.t.evaluate(() => !document.body.classList.contains('is-playing'));
+  check('20 one click on it: the window plays, the tab stopped', took && tabOff, 'window ' + took + ', tab stopped ' + tabOff);
+  // opened while NOT playing: no hand-off button (nothing to take over)
+  await h.w.close(); await h.t.click('[data-popout]'); await h.t.waitForTimeout(200);
+  const [w2] = await Promise.all([h.c.waitForEvent('page'), h.t.click('.po-window')]);
+  await w2.waitForURL(/[?&]popout\b/, { timeout: 15000 }).catch(() => {}); await w2.waitForTimeout(2000);
+  check('21 opened while stopped: no "Continue" button, just the player', !(await w2.isVisible('[data-handoff]')));
+  await b2.close();
+  console.log(results.join('\n'));
 })();

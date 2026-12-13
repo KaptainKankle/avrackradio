@@ -443,14 +443,20 @@ body.popout .site-header, body.popout main > section:not(#listen), body.popout .
 body.popout .np-links, body.popout .np-expand { display: none !important; }
 body.popout .hero { padding: 20px 0 24px; min-height: 100vh; display: flex; align-items: center; }
 body.popout .hero-grid { grid-template-columns: 1fr; gap: 18px; width: 100%; }
-body.popout .cover-wrap { width: min(300px, 82vw, calc(100vh - 350px)); min-width: 140px; margin-inline: auto; }
+body.popout .cover-wrap { width: min(300px, 82vw, calc(100vh - 400px)); min-width: 120px; margin-inline: auto; }
 body.popout .cover { cursor: default; }
 body.popout .hero-info { text-align: center; }
 body.popout .live-row, body.popout .controls { justify-content: center; }
 body.popout .np-title { font-size: clamp(1.3rem, 6vw, 1.8rem); }
+/* one line each, ending in "…" (the full title shows on hover): a long title wrapping to 2 lines pushed the
+   player past the bottom of the window */
+body.popout .np-title, body.popout .np-artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 body.popout .np-meta, body.popout .status:empty { display: none; }
 body.popout .status { position: fixed; left: 12px; right: 12px; bottom: 8px; margin: 0; text-align: center; }   /* a message never pushes the player off a small window */
 body.popout .controls { gap: 10px 12px; }
+/* the play button on its own centered line, the other buttons below it: Safari adds an AirPlay button, and the
+   row was too wide for the window (the play button ended up squeezed against the left edge) */
+body.popout .controls .play { margin: 0 calc(50% - 32px) 2px; }
 body.popout .play { width: 64px; height: 64px; }
 body.popout .play svg { width: 26px; height: 26px; }
 body.popout .volume input[type="range"] { width: 96px; }
@@ -467,3 +473,9 @@ body.pip { margin: 0; min-height: 100vh; background: radial-gradient(120% 70% at
 .pip-artist { color: var(--muted); font-size: .9rem; margin-top: 2px; }
 .pip-controls { display: flex; align-items: center; gap: 8px; }
 .pip-controls input[type="range"] { flex: 1; min-width: 0; }
+
+/* The player window couldn't start the sound by itself (browser rule): one big button to take over (v78) */
+.handoff { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: rgba(11, 11, 16, .82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); text-align: center; }
+.handoff-btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border: 0; border-radius: 999px; background: var(--grad); color: #111; font: 600 1.05rem var(--font); cursor: pointer; box-shadow: 0 14px 36px rgba(255, 74, 90, .45); }
+.handoff-btn svg { width: 20px; height: 20px; fill: currentColor; }
+.handoff p { margin: 0; max-width: 300px; color: var(--muted); font-size: .88rem; line-height: 1.4; }
