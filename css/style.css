@@ -126,6 +126,7 @@ button.live:active { transform: scale(.96); }
 .is-playing .live .dot { animation: pulse 1.6s ease-out infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 currentColor; } 100% { box-shadow: 0 0 0 8px transparent; } }
 .tagline { color: var(--muted); font-size: .9rem; }
+.station-name { color: var(--text); font-weight: 600; }   /* v81: the station name on the player, like the TV cards */
 
 .np-label { margin: 22px 0 4px; color: var(--faint); font-size: .78rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
 .np-title { font-size: clamp(1.75rem, 4vw, 2.8rem); font-weight: 600; overflow-wrap: anywhere; }   /* v63: one step lighter and smaller (the owner found 700 at 3.6rem bloated) */
@@ -406,7 +407,6 @@ body.np-full .np-close svg { width: 24px; height: 24px; fill: none; stroke: curr
   .site-header.menu-open nav { display: flex; }
   nav a { display: block; padding: 13px 14px; font-size: 1.02rem; color: var(--text); border-radius: 12px; }
   nav a[hidden] { display: none; }
-  .wordmark span { display: none; }
   .recent { grid-template-columns: 1fr; }
   .stats li { padding: 16px 8px; }
   .footer-inner { flex-direction: column; align-items: center; }
@@ -423,6 +423,10 @@ body.np-full .np-close svg { width: 24px; height: 24px; fill: none; stroke: curr
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* very narrow phones (FiiO M23, 360 px): the station line a little smaller, so it stays on one line next to LIVE */
+@media (max-width: 379px) { .tagline { font-size: .8rem; } .live-row { gap: 8px; } }
+@media (max-width: 339px) { .tagline .motto { display: none; } }   /* tiny phones: just the station name */
 
 /* ---------- pop out (computers only, v77) ---------- */
 .popout-menu {

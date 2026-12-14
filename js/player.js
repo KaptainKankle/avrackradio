@@ -1473,6 +1473,7 @@
   /* ================= init ================= */
 
   $("[data-tagline]").textContent = cfg.tagline;
+  $("[data-station-name]").textContent = cfg.stationName;
   $("[data-year]").textContent = new Date().getFullYear();
   renderQuality();
   setState("idle");

@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=80">
+  <link rel="stylesheet" href="css/style.css?v=81">
 </head>
 <body>
   <!-- The computer's player window (?popout, see player.js): just the player, from the first paint -->
@@ -74,7 +74,8 @@
           <div class="live-row">
             <!-- Tapping "Live" starts playback too (people may expect it to); "On air" while playing -->
             <button class="live" type="button" data-badge aria-label="Play live"><span class="dot"></span><span data-badge-text>Live</span></button>
-            <span class="tagline" data-tagline>A to Z In Music Genre</span>
+            <!-- Station name + motto, as on the Chromecast and AirPlay cards (v81) -->
+            <span class="tagline"><strong class="station-name" data-station-name>AvRack Radio</strong><span class="motto"> · <span data-tagline>A to Z In Music Genre</span></span></span>
           </div>
           <p class="np-label">Now playing</p>
           <h1 class="np-title" data-np-title>AvRack Radio</h1>
@@ -228,9 +229,9 @@
          style="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
   <!-- Bump ?v= when these files change, so browsers don't mix old and new versions. -->
-  <script src="js/config.js?v=80"></script>
-  <script src="js/player.js?v=80"></script>
-  <script src="js/stats.js?v=80"></script>
-  <script src="js/nav.js?v=80"></script>
+  <script src="js/config.js?v=81"></script>
+  <script src="js/player.js?v=81"></script>
+  <script src="js/stats.js?v=81"></script>
+  <script src="js/nav.js?v=81"></script>
 </body>
 </html>
