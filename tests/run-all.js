@@ -21,6 +21,7 @@ const suites = [
   ['menu.js', true, 'Phone menu: the ☰ button opens all the sections, closes 4 ways; computers keep the bar'],
   ['mbpending.js', true, 'Covers: waits while the music PC looks a song up on MusicBrainz, so Apple never flashes first'],
   ['popout.js', true, 'Computers: Pop out (floating player, player window), one player at a time; never on phones/iPads'],
+  ['listening.js', true, "The owner's listening-stats page (listening.html): not linked, noindex, every stream + totals, tabs, charts"],
 ];
 
 let pass = 0, fail = 0;

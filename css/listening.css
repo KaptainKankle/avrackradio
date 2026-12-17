@@ -1,0 +1,88 @@
+/* AvRack Radio: the owner's listening-stats page (listening.html). Uses the site's colors and fonts from style.css. */
+.ls-page { min-height: 100vh; }
+.ls { padding: clamp(18px, 4vw, 40px) 0 60px; }
+.ls section { margin: 0 0 34px; }
+.ls-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0 0 26px; }
+.ls-head .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
+.ls-head h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); flex: 1 1 auto; }
+.ls-updated { margin: 0; color: var(--faint); font-size: .85rem; flex-basis: 100%; }
+.ls-h { font-size: 1.05rem; font-weight: 600; margin: 0 0 12px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ls-h small { font: 400 .8rem var(--font); color: var(--faint); letter-spacing: 0; }
+
+/* now */
+.ls-now { padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+.ls-now .ls-h { margin-bottom: 4px; align-items: center; }
+.ls-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(56, 217, 150, .6); animation: ls-pulse 2s infinite; }
+@keyframes ls-pulse { 70% { box-shadow: 0 0 0 8px rgba(56, 217, 150, 0); } 100% { box-shadow: 0 0 0 0 rgba(56, 217, 150, 0); } }
+@media (prefers-reduced-motion: reduce) { .ls-dot { animation: none; } }
+.ls-now-total { margin: 0 0 10px; color: var(--muted); }
+.ls-now-total strong { font: 700 2.2rem/1.1 var(--display); color: var(--text); margin-right: 4px; }
+.ls-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ls-chips li { font-size: .8rem; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.ls-chips li b { color: var(--text); font-weight: 600; margin-right: 4px; }
+.ls-chips li.zero { opacity: .55; }
+
+/* period tabs: sticky so they stay handy while scrolling */
+.ls-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 4px; padding: 10px 0; margin: 0 0 18px; background: linear-gradient(var(--bg) 80%, transparent); }
+.ls-tabs button { flex: 1 1 0; max-width: 140px; padding: 9px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: 500 .9rem var(--font); cursor: pointer; }
+.ls-tabs button[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.ls-tabs button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+/* tiles */
+.ls-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ls-tiles li { padding: 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.ls-tiles strong { display: block; font: 700 1.6rem/1.15 var(--display); color: var(--text); }
+.ls-tiles span { display: block; color: var(--muted); font-size: .82rem; margin-top: 4px; }
+.ls-tiles em { display: block; font-style: normal; color: var(--faint); font-size: .75rem; margin-top: 2px; }
+.ls-tiles-sm strong { font-size: 1.3rem; }
+.ls-note { color: var(--faint); font-size: .85rem; margin: 10px 0 0; }
+
+/* stream table */
+.ls-table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.ls-table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.ls-table th, .ls-table td { padding: 10px 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.ls-table th:first-child, .ls-table td:first-child { text-align: left; white-space: normal; min-width: 170px; }
+.ls-table thead th { color: var(--faint); font-weight: 500; font-size: .78rem; }
+.ls-table td small { display: block; color: var(--faint); font-size: .74rem; }
+.ls-table tbody tr.zero td { color: var(--faint); }
+.ls-table tfoot td { font-weight: 700; border-bottom: 0; background: var(--surface-2); }
+
+/* bar lists (how people listen, robots) */
+.ls-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ls-bars li { display: grid; grid-template-columns: minmax(120px, 34%) 1fr auto; align-items: center; gap: 12px; font-size: .88rem; }
+.ls-bars .nm { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-bars .tr { height: 10px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.ls-bars .fl { display: block; height: 100%; border-radius: 4px; background: var(--accent); min-width: 2px; }
+.ls-bars .vl { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; min-width: 90px; }
+.ls-bars-quiet .fl { background: var(--faint); }
+.ls-empty { color: var(--faint); font-size: .88rem; }
+
+/* column charts */
+.ls-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+@media (max-width: 760px) { .ls-two { grid-template-columns: 1fr; } }
+.ls-chart { position: relative; padding-top: 18px; }
+.ls-cols { display: flex; align-items: flex-end; gap: 2px; height: 140px; border-bottom: 1px solid var(--line); }
+.ls-cols .c { flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; cursor: default; }
+.ls-cols .c i { display: block; width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 0; }
+.ls-cols .c.zero i { background: var(--surface-2); height: 2px !important; border-radius: 1px; }
+.ls-cols .c:hover i, .ls-cols .c:focus i { background: var(--accent-2); }
+.ls-cols .c:focus { outline: none; }
+.ls-axis { display: flex; justify-content: space-between; color: var(--faint); font-size: .72rem; margin-top: 6px; }
+.ls-max { position: absolute; right: 0; top: 0; color: var(--faint); font-size: .72rem; }
+.ls-chart table { width: 100%; font-size: .8rem; margin-top: 8px; color: var(--muted); border-collapse: collapse; }
+.ls-chart details summary { color: var(--faint); font-size: .78rem; cursor: pointer; margin-top: 8px; }
+.ls-chart td, .ls-chart th { padding: 2px 6px; text-align: right; }
+.ls-chart th:first-child, .ls-chart td:first-child { text-align: left; }
+
+.ls-tip { position: fixed; z-index: 20; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text); font-size: .8rem; box-shadow: var(--shadow); white-space: nowrap; }
+
+.ls-how-counted { color: var(--muted); font-size: .88rem; border-top: 1px solid var(--line); padding-top: 18px; }
+.ls-how-counted summary { cursor: pointer; color: var(--text); }
+.ls-how-counted li { margin: 6px 0; }
+
+@media (max-width: 520px) {
+  .ls-bars li { grid-template-columns: 1fr auto; }
+  .ls-bars .tr { grid-column: 1 / -1; grid-row: 2; }
+  .ls-tiles { grid-template-columns: 1fr 1fr; }
+  .ls-tiles strong { font-size: 1.35rem; }
+}

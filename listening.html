@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- The owner's listening stats: not linked from anywhere on the site, and kept out of search engines.
+       Data: listen-stats.json, made every 10 minutes on the music PC by C:\AvRack\listen-stats.ps1 (totals only). -->
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <title>Listening stats · AvRack Radio</title>
+  <meta name="theme-color" content="#0b0b10">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=82">
+  <link rel="stylesheet" href="css/listening.css?v=82">
+</head>
+<body class="ls-page">
+  <main class="wrap ls" data-ls>
+    <header class="ls-head">
+      <a class="brand" href="./" aria-label="AvRack Radio home">
+        <img src="assets/logo.svg" alt="" width="30" height="30">
+        <span class="wordmark">AvRack<span>Radio</span></span>
+      </a>
+      <h1>Listening stats</h1>
+      <p class="ls-updated" data-ls-updated>Loading…</p>
+    </header>
+
+    <section class="ls-now" aria-labelledby="ls-now-h">
+      <h2 id="ls-now-h" class="ls-h"><span class="ls-dot" aria-hidden="true"></span>Listening right now</h2>
+      <p class="ls-now-total"><strong data-ls-now>–</strong> <span data-ls-now-word>listeners</span></p>
+      <ul class="ls-chips" data-ls-now-streams></ul>
+    </section>
+
+    <div class="ls-tabs" role="tablist" aria-label="Period" data-ls-tabs>
+      <button role="tab" type="button" data-p="today" aria-selected="true">Today</button>
+      <button role="tab" type="button" data-p="d7" aria-selected="false">7 days</button>
+      <button role="tab" type="button" data-p="d30" aria-selected="false">30 days</button>
+      <button role="tab" type="button" data-p="all" aria-selected="false">All time</button>
+    </div>
+
+    <section aria-labelledby="ls-tot-h">
+      <h2 id="ls-tot-h" class="ls-h">All streams together</h2>
+      <ul class="ls-tiles" data-ls-tiles></ul>
+      <p class="ls-note" data-ls-split></p>
+    </section>
+
+    <section aria-labelledby="ls-str-h">
+      <h2 id="ls-str-h" class="ls-h">Each stream</h2>
+      <div class="ls-table-wrap">
+        <table class="ls-table" data-ls-streams>
+          <thead><tr><th scope="col">Stream</th><th scope="col">Sessions</th><th scope="col">Hours</th><th scope="col" title="Different devices or apps">Listeners</th><th scope="col">Average</th><th scope="col">Longest</th></tr></thead>
+          <tbody></tbody>
+          <tfoot></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="ls-how-h">
+      <h2 id="ls-how-h" class="ls-h">How people listen</h2>
+      <ol class="ls-bars" data-ls-how></ol>
+    </section>
+
+    <div class="ls-two">
+      <section aria-labelledby="ls-hour-h">
+        <h2 id="ls-hour-h" class="ls-h">Busiest time of day <small>last 30 days, station time</small></h2>
+        <div class="ls-chart" data-ls-hours></div>
+      </section>
+      <section aria-labelledby="ls-days-h">
+        <h2 id="ls-days-h" class="ls-h">Hours listened per day <small>last 30 days</small></h2>
+        <div class="ls-chart" data-ls-days></div>
+      </section>
+    </div>
+
+    <section aria-labelledby="ls-rb-h">
+      <h2 id="ls-rb-h" class="ls-h">radio-browser.info</h2>
+      <ul class="ls-tiles ls-tiles-sm" data-ls-rb></ul>
+    </section>
+
+    <section aria-labelledby="ls-bot-h">
+      <h2 id="ls-bot-h" class="ls-h">Robots &amp; directory checkers <small>not counted above</small></h2>
+      <p class="ls-note" data-ls-bots-sum></p>
+      <ol class="ls-bars ls-bars-quiet" data-ls-bots></ol>
+    </section>
+
+    <details class="ls-how-counted">
+      <summary>How this is counted</summary>
+      <ul>
+        <li><b>A session</b> is one connection that lasted at least a minute. Shorter ones are counted as quick checks, not listening.</li>
+        <li><b>Listeners</b> are different devices or apps, not people: one person on a phone and a laptop counts as two, and two people on the same app at the same place as one.</li>
+        <li><b>Home</b> is listening from your own network (it all looks like the router), shown separately so it doesn't inflate the totals.</li>
+        <li>The station's own copies (the Apple and TV feeds) and robots aren't counted. HTTPS stream times are worked out from how much was sent; Apple sessions from the 4-second pieces they fetch.</li>
+        <li><b>Listeners</b> are told apart by their internet address and app, scrambled on the music PC; no addresses ever reach this page.</li>
+        <li>History: SHOUTcast since 2010, Icecast direct since 6 Dec 2026, the HTTPS link since 12 Dec 2026 (the first Apple listening too). Updated every 10 minutes.</li>
+      </ul>
+    </details>
+  </main>
+
+  <div class="ls-tip" role="tooltip" hidden data-ls-tip></div>
+  <script src="js/listening.js?v=82"></script>
+</body>
+</html>
