@@ -12,7 +12,7 @@
 /* now */
 .ls-now { padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
 .ls-now .ls-h { margin-bottom: 4px; align-items: center; }
-.ls-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(56, 217, 150, .6); animation: ls-pulse 2s infinite; }
+.ls-dot { display: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(56, 217, 150, .6); animation: ls-pulse 2s infinite; }
 @keyframes ls-pulse { 70% { box-shadow: 0 0 0 8px rgba(56, 217, 150, 0); } 100% { box-shadow: 0 0 0 0 rgba(56, 217, 150, 0); } }
 @media (prefers-reduced-motion: reduce) { .ls-dot { animation: none; } }
 .ls-now-total { margin: 0 0 10px; color: var(--muted); }

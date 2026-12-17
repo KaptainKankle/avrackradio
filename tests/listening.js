@@ -40,7 +40,8 @@ const DATA = { updated: now - 120, since: { sc128: '2010-02-16' }, streamNames: 
     if (dev === 'computer') {
       check('2 kept out of search engines (noindex)', /noindex/.test(await p.getAttribute('meta[name=robots]', 'content')));
       check('3 reads listen-stats.json from the stream server', fetched >= 1, fetched + ' fetches');
-      check('4 listening now: total and each stream', (await p.textContent('[data-ls-now]')) === '3' && (await p.$$('[data-ls-now-streams] li')).length === 7);
+      check('4 listening at the last update: total, each stream, and when (not called live)', (await p.textContent('[data-ls-now]')) === '3' && (await p.$$('[data-ls-now-streams] li')).length === 7 &&
+        /last update/.test(await p.textContent('#ls-now-h')) && /at \d/.test(await p.textContent('[data-ls-now-when]')) && !/right now/i.test(await p.textContent('body')));
       const rows = await p.$$eval('[data-ls-streams] tbody tr', t => t.map(r => r.children[1].textContent));
       check('5 one row per stream (Icecast https/direct, Apple, both SHOUTcast) + a total row', rows.join() === '1,2,3,4,5,6,7' && (await p.textContent('[data-ls-streams] tfoot')).includes('28'), rows.join());
       await p.click('[data-p=d7]');

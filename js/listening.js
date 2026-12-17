@@ -94,7 +94,8 @@
       li.appendChild(el("b", null, String(c))); li.appendChild(document.createTextNode(data.streamNames[k].split(" · ")[0] + (/^(direct|sc)/.test(k) ? " " + data.streamNames[k].split(" · ")[1] : "")));
       ul.appendChild(li);
     });
-    $("[data-ls-updated]").textContent = "Updated " + ago(data.updated) + " (" + when(data.updated, false) + ")";
+    $("[data-ls-updated]").textContent = "Updated " + ago(data.updated) + " (" + when(data.updated, false) + ") · every 10 minutes";
+    $("[data-ls-now-when]").textContent = "at " + when(data.updated, false) + ", " + ago(data.updated);
   }
 
   function renderPeriod() {
