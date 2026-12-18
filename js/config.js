@@ -61,8 +61,22 @@ window.AVRACK_CONFIG = {
 
   // About section. Each string is a paragraph.
   about: [
-    "AvRack Radio streams around the clock with one idea: every genre, A to Z. Rock, pop, alternative and everything in between, mixed together so you never know what's next.",
-    "Listen right here in your browser, or take the stream into any player you like: VLC, Winamp, your phone or your car."
+    "AvRack Radio has been on the air for more than two decades, since the early 2000s. It started small, a SHOUTcast stream on a home server running Winamp, and has grown far beyond those humble beginnings: it climbed its way to the top of the web radio scene, and thousands of listeners have been tuning in ever since.",
+    "Here at AvRack, we strive to be diverse in the music we play, and the way we play it. We cover all decades, all genres, all music, whether it be rock, country, folk, metal, new age, hip-hop, rap, reggae, classical, jazz, blues, funk, punk, alternative and everything in between. A to Z, mixed together so you never know what's next.",
+    "Today the station streams full, crisp, high definition audio in 256k AAC, plus a lighter 64k Data saver stream for when you're in the mountains or on a long, dark highway in the middle of nowhere, where mobile data is limited. Listen right here in your browser, or take the stream into any player you like: VLC, Winamp, your phone or your car.",
+    "So sit back, relax, tune in, and turn up AvRack Radio. We'll keep beaming quality music into people's lives for many years to come."
+  ],
+
+  // Station quotes under About, from the old station ID jingles. One is picked at random on each visit.
+  // A quote can be [text, who said it]; plain text is credited to AvRack Radio.
+  quotes: [
+    "If it sounds good, we're playing it!",
+    "So what if we rode the short bus? We still know how to rock!",
+    "A to Z in Music Genre. Open your ears!",
+    ["We have come here to chew bubblegum and kick ass... and we're all out of bubblegum.", "AvRack Radio\nRIP Rowdy Roddy"],
+    "Send us an email and let us know what you think at avrackradio@live.com.",
+    "Get ready for another long set of commercial-free music!",
+    "If your ears aren't bleeding, you need to turn it up!"
   ],
 
   // Contact and socials. Leave a field empty ("") to hide it.

@@ -790,6 +790,13 @@
   /* ================= about & contact ================= */
 
   (cfg.about || []).forEach(function (p) { $("[data-about]").appendChild(make("p", { text: p })); });
+  // A random station quote (from the old jingles) on each visit; the page's own text is the fallback.
+  if (cfg.quotes && cfg.quotes.length && $("[data-quote]")) {
+    var q = cfg.quotes[Math.floor(Math.random() * cfg.quotes.length)];
+    if (typeof q === "string") q = [q, "AvRack Radio"];
+    $("[data-quote]").textContent = "\u201C" + q[0] + "\u201D";
+    if ($("[data-quote-by]")) $("[data-quote-by]").textContent = q[1] || "AvRack Radio";
+  }
   (cfg.genres || []).forEach(function (g) { $("[data-genres]").appendChild(make("li", { text: g })); });
 
   var socialNames = { facebook: "Facebook", instagram: "Instagram", x: "X", youtube: "YouTube", tiktok: "TikTok", discord: "Discord" };
