@@ -63,7 +63,7 @@ window.AVRACK_CONFIG = {
   about: [
     "AvRack Radio has been on the air for more than two decades, since the early 2000s. It started small, a SHOUTcast stream on a home server running Winamp, and has grown far beyond those humble beginnings: it climbed its way to the top of the web radio scene, and thousands of listeners have been tuning in ever since.",
     "Here at AvRack, we strive to be diverse in the music we play, and the way we play it. We cover all decades, all genres, all music, whether it be rock, country, folk, metal, new age, hip-hop, rap, reggae, classical, jazz, blues, funk, punk, alternative and everything in between. A to Z, mixed together so you never know what's next.",
-    "Today the station streams full, crisp, high definition audio in 256k AAC, plus a lighter 64k Data saver stream for when you're in the mountains or on a long, dark highway in the middle of nowhere, where mobile data is limited. Listen right here in your browser, or take the stream into any player you like: VLC, Winamp, your phone or your car.",
+    "Today the station streams full, crisp, high definition audio in 256k AAC, plus a lighter Data saver stream for when you're in the mountains or on a long, dark highway in the middle of nowhere, where mobile data is limited. Listen right here in your browser, or take the stream into any player you like: VLC, Winamp, your phone or your car.",
     "So sit back, relax, tune in, and turn up AvRack Radio. We'll keep beaming quality music into people's lives for many years to come."
   ],
 
