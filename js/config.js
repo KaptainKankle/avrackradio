@@ -72,7 +72,7 @@ window.AVRACK_CONFIG = {
   quotes: [
     "If it sounds good, we're playing it!",
     "So what if we rode the short bus? We still know how to rock!",
-    "A to Z in Music Genre. Open your ears!",
+    "A to Z In Music Genre. Open your ears!",
     ["We have come here to chew bubblegum and kick ass... and we're all out of bubblegum.", "AvRack Radio\nRIP Rowdy Roddy"],
     "Send us an email and let us know what you think at avrackradio@live.com.",
     "Get ready for another long set of commercial-free music!",
